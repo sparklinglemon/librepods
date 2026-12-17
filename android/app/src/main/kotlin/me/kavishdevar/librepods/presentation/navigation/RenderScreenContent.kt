@@ -17,7 +17,6 @@ import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.updates.updates
 import me.kavishdevar.librepods.presentation.screens.DeviceListScreen
 import me.kavishdevar.librepods.presentation.screens.OpenSourceLicensesScreen
-import me.kavishdevar.librepods.presentation.screens.PurchaseScreen
 import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsRoute
@@ -54,7 +53,6 @@ import me.kavishdevar.librepods.presentation.screens.settings.proxcard.Proximity
 import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardSizeAndPositionRoute
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
-import me.kavishdevar.librepods.presentation.viewmodel.PurchaseViewModel
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
@@ -90,7 +88,6 @@ fun RenderScreenContent(
     onboardingComplete: () -> Unit
 ) {
     val navigate: (Screen) -> Unit = { target -> if (target !in backStack) backStack.add(target) } // prevents multiple clicks while transitioning
-    fun navigateToPurchase() = navigate(Screen.Purchase)
 
     val navigateBack: (() -> Unit)? = if (backStack.size > 1) {
         {
@@ -147,7 +144,6 @@ fun RenderScreenContent(
                 navigateToHearingAid = { navigate(Screen.HearingAid(screen.macAddress)) },
                 navigateToLeftLongPress = { navigate(Screen.LongPress(screen.macAddress, left)) },
                 navigateToRightLongPress = { navigate(Screen.LongPress(screen.macAddress, right)) },
-                navigateToPurchase = ::navigateToPurchase,
                 navigateToEqualizer = { navigate(Screen.Equalizer(screen.macAddress)) },
                 navigateToHeadTracking = { navigate(Screen.HeadTracking(screen.macAddress)) },
                 navigateToAccessibility = { navigate(Screen.Accessibility(screen.macAddress)) },
@@ -184,7 +180,6 @@ fun RenderScreenContent(
             AppSettingsScreen(
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase,
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
                 navigateToReleaseNotesScreen = { navigate(Screen.ReleaseNotes) },
                 navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
@@ -206,7 +201,6 @@ fun RenderScreenContent(
             HeadTrackingScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase
             )
         }
 
@@ -221,7 +215,6 @@ fun RenderScreenContent(
             AccessibilitySettingsScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase,
                 navigateToTransparencyCustomization = {
                     navigate(Screen.TransparencyCustomization(screen.macAddress))
                 }
@@ -308,15 +301,6 @@ fun RenderScreenContent(
             HearingProtectionScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase
-            )
-        }
-
-        is Screen.Purchase -> {
-            val viewModel: PurchaseViewModel = viewModel()
-            PurchaseScreen(
-                viewModel = viewModel,
-                navigateBack = navigateBack
             )
         }
 
@@ -344,7 +328,6 @@ fun RenderScreenContent(
                 viewModel = appleViewModel,
                 name = screen.bud,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase
             )
         }
 
