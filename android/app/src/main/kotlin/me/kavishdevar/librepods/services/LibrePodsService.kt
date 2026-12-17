@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanSettings
@@ -23,6 +24,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.os.ext.SdkExtensions
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -71,7 +73,6 @@ import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
 import me.kavishdevar.librepods.core.utils.redactMac
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
-import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
@@ -127,9 +128,6 @@ class LibrePodsService: Service() {
         BLEManager(
             context = this,
             scope = serviceCoroutineScope,
-
-            scanMode = ScanSettings.SCAN_MODE_BALANCED,
-            reportDelay = 500L,
 
             getDevices = { devices.value },
 
@@ -272,7 +270,9 @@ class LibrePodsService: Service() {
 
         loadDevices()
 
-        bleManager.start()
+        serviceCoroutineScope.launch(Dispatchers.Main.immediate) {
+            devices.collect { updateBleScan() }
+        }
 
         MediaController.initialize(
             audioManager = getSystemService(AudioManager::class.java),
@@ -421,6 +421,7 @@ class LibrePodsService: Service() {
         val bondedDevices = bluetoothAdapter.bondedDevices
 
         bondedDevices.forEach { bluetoothDevice ->
+            if (devices.value.containsKey(MacAddress(bluetoothDevice.address))) return@forEach
             val device = createDevice(bluetoothDevice)
             if (device != null) {
                 val notificationManager = getSystemService(NotificationManager::class.java)
@@ -439,6 +440,15 @@ class LibrePodsService: Service() {
     private val bluetoothReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(context: Context?, intent: Intent) {
+            when (intent.action) {
+                BluetoothAdapter.ACTION_STATE_CHANGED, Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF -> {
+                    if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
+                        loadDevices()
+                    }
+                    updateBleScan()
+                    return
+                }
+            }
             val bluetoothDevice = intent.getParcelableExtra(
                 "android.bluetooth.device.extra.DEVICE",
                 BluetoothDevice::class.java
@@ -469,6 +479,9 @@ class LibrePodsService: Service() {
 
     fun registerBluetoothReceivers() {
         val intentFilter = IntentFilter().apply {
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction("android.bluetooth.device.action.ACL_CONNECTED")
             addAction("android.bluetooth.device.action.ACL_DISCONNECTED")
             addAction("android.bluetooth.device.action.UUID")
@@ -595,21 +608,30 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun observeAppSettings(): Job {
-        var oldAppSettings: AppSettingsEntity = appDataRepository.settings.value
-
-        return serviceCoroutineScope.launch {
-            appDataRepository.settings.collect { settings ->
-                if (oldAppSettings.bleReportDelay != settings.bleReportDelay) {
-                    bleManager.updateReportDelay(settings.bleReportDelay)
+    private fun updateBleScan() {
+        val settings = appDataRepository.settings.value
+        val accessories = devices.value.values.filterIsInstance<AppleDevice>()
+        val config = when {
+            accessories.isEmpty() || getSystemService(BluetoothManager::class.java).adapter?.isEnabled != true -> null
+            getSystemService(PowerManager::class.java).isInteractive ->
+                BLEManager.ScanConfig(settings.bleScanMode, settings.bleReportDelay)
+            accessories.any { device ->
+                with(device.settings.value) {
+                    alwaysConnectWhenAccessoryDisconnected ||
+                        connectOnPhoneWhenAccessoryDisconnected || connectOnPhoneWhenAccessoryIdle ||
+                        connectOnPhoneWhenAccessoryMusic || connectOnMediaWhenAccessoryDisconnected ||
+                        connectOnMediaWhenAccessoryIdle || connectOnMediaWhenAccessoryMusic
                 }
-                if (oldAppSettings.bleScanMode != settings.bleScanMode) {
-                    bleManager.updateScanMode(settings.bleScanMode)
-                }
+            } -> BLEManager.ScanConfig(ScanSettings.SCAN_MODE_LOW_POWER)
+            else -> null
+        }
+        bleManager.configure(config)
+    }
 
-                islandWindow.updateSettings(settings)
-                oldAppSettings = settings
-            }
+    fun observeAppSettings(): Job = serviceCoroutineScope.launch(Dispatchers.Main) {
+        appDataRepository.settings.collect { settings ->
+            updateBleScan()
+            islandWindow.updateSettings(settings)
         }
     }
 
@@ -897,6 +919,7 @@ class LibrePodsService: Service() {
             var previousSettings = device.settings.value
 
             device.settings.collect { settings ->
+                serviceCoroutineScope.launch(Dispatchers.Main) { updateBleScan() }
                 if (settings != previousSettings) {
                     Log.i(TAG, "settings changed for device ${device.macAddress.toRedactedString()}")
                     Log.d(TAG, "settings: $settings")

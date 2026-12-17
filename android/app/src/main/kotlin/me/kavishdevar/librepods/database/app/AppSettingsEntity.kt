@@ -68,8 +68,9 @@ data class AppSettingsEntity(
     @ColumnInfo(defaultValue = "1")
     val bleScanMode: Int = ScanSettings.SCAN_MODE_BALANCED,
 
+    // Preserve the existing Room schema default. New app settings use immediate delivery.
     @ColumnInfo(defaultValue = "250")
-    val bleReportDelay: Long = 250L,
+    val bleReportDelay: Long = 0L,
 
     @ColumnInfo(defaultValue = "1")
     val swipeAnywhereForBack: Boolean = true,

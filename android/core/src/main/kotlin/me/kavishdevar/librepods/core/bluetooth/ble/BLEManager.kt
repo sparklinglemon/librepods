@@ -13,7 +13,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.verifyRPA
@@ -33,16 +33,13 @@ import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
-import kotlin.time.Duration.Companion.milliseconds
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 @SuppressLint("MissingPermission")
 class BLEManager(
     private val context: Context,
     private val scope: CoroutineScope,
-
-    private var scanMode: Int,
-    private var reportDelay: Long,
 
     private val getDevices: () -> Map<MacAddress, Device<*, *, *>>,
 
@@ -61,66 +58,64 @@ class BLEManager(
     private val caseAddressByPublicMac = mutableMapOf<MacAddress, MutableSet<MacAddress>>()
     private val rejectedRandomMac = mutableSetOf<MacAddress>()
 
-    private var flushJob: Job? = null
+    data class ScanConfig(val mode: Int, val reportDelay: Long = 0L)
 
-    private val lastSeenMap = mutableMapOf<MacAddress, Long>()
+    private var activeConfig: ScanConfig? = null
+    private var activeCallback: ScanCallback? = null
+    private val starts = ArrayDeque<Long>()
+    private var pendingStart: Job? = null
+
+    private val lastSeenMap = ConcurrentHashMap<MacAddress, Long>()
+    private val timeoutDuration = 5.seconds
     private var connectionTimeoutJob: Job? = null
 
-    init {
-        startTimeoutChecker()
-    }
-
-    private val timeoutDuration = 5.seconds
-
-    private fun startTimeoutChecker() {
-        connectionTimeoutJob = scope.launch {
-            while (isActive) {
+    private fun recordSighting(mac: MacAddress) {
+        lastSeenMap[mac] = SystemClock.elapsedRealtime()
+        if (connectionTimeoutJob?.isActive == true) return
+        // Keep expiring sightings across scan changes, then sleep until the next result.
+        connectionTimeoutJob = scope.launch(Dispatchers.Main) {
+            while (lastSeenMap.isNotEmpty()) {
                 delay(timeoutDuration / 2)
-                val currentTime = System.currentTimeMillis()
-
-                getDevices().values.forEach { device ->
-                    val lastSeen = lastSeenMap[device.macAddress] ?: 0L
-                    if (lastSeen > 0 && currentTime - lastSeen > timeoutDuration.inWholeMilliseconds) {
-                        when (device) {
-                            is AppleDevice -> {
-                                if (device.connectionState.value == ConnectionState.AVAILABLE) {
-                                    Log.i(
-                                        TAG,
-                                        "Device ${device.macAddress.toRedactedString()} timed out (no packets received). setting to DISCONNECTED"
-                                    )
-                                    device.updateConnectionState(ConnectionState.DISCONNECTED)
-                                }
-                            }
-                        }
+                val now = SystemClock.elapsedRealtime()
+                for ((address, seen) in lastSeenMap) {
+                    if (now - seen <= timeoutDuration.inWholeMilliseconds) continue
+                    lastSeenMap.remove(address)
+                    val device = getDevices()[address]
+                    if (device is AppleDevice && device.connectionState.value == ConnectionState.AVAILABLE) {
+                        device.updateConnectionState(ConnectionState.DISCONNECTED)
                     }
                 }
             }
         }
     }
 
-    private val scanCallback = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult) {
-            processScanResult(result)
-        }
+    // Called on the main thread, like ScanCallback. Null suspends discovery.
+    fun configure(config: ScanConfig?) {
+        pendingStart?.cancel()
+        pendingStart = null
+        if (activeConfig == config) return
+        stop()
+        if (config == null) return
+        val bleScanner = bluetoothAdapter?.bluetoothLeScanner ?: return
 
-        override fun onBatchScanResults(results: List<ScanResult?>?) {
-            results?.filterNotNull()?.forEach { processScanResult(it) }
-        }
-    }
-
-    fun start() {
-        val bleScanner = bluetoothAdapter?.bluetoothLeScanner
-        if (bleScanner == null) {
-            Log.w(TAG, "error starting BLE scanner: not available")
+        // Avoid exhausting the scan start quota during rapid screen or settings changes.
+        val now = SystemClock.elapsedRealtime()
+        while (starts.isNotEmpty() && now - starts.first() >= 31_000L) starts.removeFirst()
+        if (starts.size >= 5) {
+            pendingStart = scope.launch(Dispatchers.Main) {
+                delay(31_000L - (now - starts.first()))
+                pendingStart = null
+                configure(config)
+            }
             return
         }
 
         val scanSettings = ScanSettings.Builder()
-            .setScanMode(scanMode)
+            .setScanMode(config.mode)
             .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
-            .setReportDelay(reportDelay)
+            .setReportDelay(config.reportDelay)
             .build()
 
         val budsFilter = ScanFilter.Builder()
@@ -139,39 +134,39 @@ class BLEManager(
             )
             .build()
 
-        try {
-            bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
-            Log.i(TAG, "started BLE scan: mode=${scanMode}, delay=${reportDelay}")
-        } catch (e: Exception) {
-            if (e.message?.contains("too frequently") == true) {
-                scope.launch {
-                    delay(5.seconds)
-                    start()
-                }
-            } else {
-                Log.e(TAG, "error starting BLE scan", e)
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                if (activeCallback === this) processScanResult(result)
+            }
+
+            override fun onBatchScanResults(results: List<ScanResult?>?) {
+                if (activeCallback === this) results?.filterNotNull()?.forEach { processScanResult(it) }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                if (activeCallback !== this) return
+                Log.e(TAG, "BLE scan failed: $errorCode")
+                stop()
             }
         }
-
-        flushJob = scope.launch {
-            while (isActive) {
-                delay(reportDelay.milliseconds)
-                try {
-                    bleScanner.flushPendingScanResults(scanCallback)
-                } catch (e: Exception) {
-                    Log.e(TAG, "error flushing pending scan results", e)
-                }
-            }
+        try {
+            starts.addLast(now)
+            bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, callback)
+            activeCallback = callback
+            activeConfig = config
+        } catch (e: Exception) {
+            Log.e(TAG, "error starting BLE scan", e)
         }
     }
 
     fun stop() {
-        flushJob?.cancel()
-        connectionTimeoutJob?.cancel()
-        val bleScanner = bluetoothAdapter?.bluetoothLeScanner ?: return
+        pendingStart?.cancel()
+        pendingStart = null
+        val callback = activeCallback ?: return
+        activeCallback = null
+        activeConfig = null
         try {
-            bleScanner.stopScan(scanCallback)
-            Log.i(TAG, "stopped BLE scan")
+            bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
         } catch (e: Exception) {
             Log.e(TAG, "error stopping BLE scan", e)
         }
@@ -185,18 +180,6 @@ class BLEManager(
     fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
         this.encKeyMap = encKeyMap
         rejectedRandomMac.clear()
-    }
-
-    fun updateScanMode(scanMode: Int) {
-        stop()
-        this.scanMode = scanMode
-        start()
-    }
-
-    fun updateReportDelay(reportDelay: Long) {
-        stop()
-        this.reportDelay = reportDelay
-        start()
     }
 
     private fun processScanResult(result: ScanResult) {
@@ -252,7 +235,7 @@ class BLEManager(
         publicMac: MacAddress,
         data: ByteArray
     ) {
-        lastSeenMap[publicMac] = System.currentTimeMillis()
+        if (data.size < 16) return
         val encrypted = data.copyOfRange(data.size - 16, data.size)
 
         val plaintext = try {
@@ -269,6 +252,7 @@ class BLEManager(
             Log.e(TAG, "decrypted data is null for device ${publicMac.toRedactedString()}")
         }
 
+        recordSighting(publicMac)
         val paired = data[2].toInt() == 1
         val modelId = ((data[3].toInt() and 0xFF) shl 8) or (data[4].toInt() and 0xFF)
 
