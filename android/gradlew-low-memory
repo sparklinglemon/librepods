@@ -1,0 +1,17 @@
+#!/bin/sh
+# Linux with systemd and cgroup v2. Fail closed if the limit cannot be applied.
+set -eu
+cd "$(dirname "$0")"
+exec flock -n "${XDG_RUNTIME_DIR:?}/librepods-build.lock" \
+    systemd-run --user --scope --quiet \
+    -p MemoryHigh=2G -p MemoryMax=2560M -p MemorySwapMax=0 -p CPUQuota=150% \
+    sh -ec '
+        group=$(cut -d: -f3 /proc/self/cgroup)
+        if [ "$(cat "/sys/fs/cgroup$group/memory.max")" != 2684354560 ]; then
+            echo "Build memory limit unavailable" >&2
+            exit 1
+        fi
+        exec sh ./gradlew --no-daemon --no-parallel --max-workers=1 \
+            "-Dorg.gradle.jvmargs=-Xmx1280m -XX:MaxMetaspaceSize=512m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC" \
+            -Pkotlin.compiler.execution.strategy=in-process "$@"
+    ' sh "$@"
