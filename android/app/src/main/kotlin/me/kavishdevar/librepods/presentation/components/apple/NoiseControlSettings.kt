@@ -74,6 +74,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -127,7 +128,7 @@ fun NoiseControlSettings(
                         Triple(
                             NoiseControlMode.OFF,
                             R.string.off,
-                            R.drawable.ic_noise_cancellation
+                            R.drawable.ic_listening_off
                         )
                     )
                 }
@@ -194,8 +195,8 @@ fun NoiseControlSettings(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(
-                                    bitmap = ImageBitmap.imageResource(iconRes),
-                                    contentDescription = null,
+                                    painter = painterResource(iconRes),
+                                    contentDescription = if (showLabels) null else stringResource(labelRes),
                                     modifier = Modifier.size(42.dp),
                                     tint = if (selectedMode == mode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 )
@@ -236,11 +237,11 @@ fun NoiseControlSettings(
             val offset = remember { Animatable(-1f) }
             var isInitialized by remember { mutableStateOf(false) }
 
-            val offOffset = if (currentShowOff  && currentMode != 4) 1f else 0f
+            val offOffset = if (currentShowOff) 1f else 0f
 
             val targetModeWidth = currentWidth / if (currentMode == 4) (5f + offOffset) else (3f + offOffset)
             val targetAdaptiveWidth = targetModeWidth * if (currentMode == 4) 3f else 1f
-            val targetOffWidth = if (currentShowOff && currentMode != 4) targetModeWidth else 0f
+            val targetOffWidth = if (currentShowOff) targetModeWidth else 0f
 
             val modeWidth by animateFloatAsState(
                 targetValue = targetModeWidth,
@@ -411,8 +412,8 @@ fun NoiseControlSettings(
                                 exit = fadeOut()
                             ){
                                 Icon(
-                                    bitmap = ImageBitmap.imageResource(R.drawable.ic_noise_cancellation),
-                                    contentDescription = null,
+                                    painter = painterResource(R.drawable.ic_listening_off),
+                                    contentDescription = stringResource(R.string.off),
                                     modifier = Modifier.size(36.dp),
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
@@ -425,8 +426,8 @@ fun NoiseControlSettings(
                                 .background(
                                     backgroundColor,
                                     RoundedCornerShape(
-                                        topStartPercent = if (showOffListeningMode && currentMode != 4) 0 else 100,
-                                        bottomStartPercent = if (showOffListeningMode && currentMode != 4) 0 else 100
+                                        topStartPercent = if (showOffListeningMode) 0 else 100,
+                                        bottomStartPercent = if (showOffListeningMode) 0 else 100
                                     )
                                 )
                                 .pointerInput(Unit) {
@@ -723,20 +724,16 @@ fun NoiseControlSettings(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    val imageBitmap = ImageBitmap.imageResource(
-                        when (noiseControlModeValue) {
-                            1,2 -> R.drawable.ic_noise_cancellation
+                    AnimatedContent(noiseControlModeValue) { mode ->
+                        val icon = when (mode) {
+                            1 -> R.drawable.ic_listening_off
+                            2 -> R.drawable.ic_noise_cancellation
                             3 -> R.drawable.ic_transparency
-                            4 -> R.drawable.ic_adaptive
                             else -> R.drawable.ic_adaptive
                         }
-                    )
-                    AnimatedContent(
-                        imageBitmap
-                    ) {
                         Icon(
-                            bitmap = it,
-                            contentDescription = null,
+                            painter = painterResource(icon),
+                            contentDescription = if (mode == 1) stringResource(R.string.off) else null,
                             modifier = Modifier
                                 .size(36.dp),
                             tint = MaterialTheme.colorScheme.onSurface

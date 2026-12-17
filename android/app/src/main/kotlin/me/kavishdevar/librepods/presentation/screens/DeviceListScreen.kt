@@ -514,8 +514,8 @@ fun DeviceListScreen(
                                                 content = {
                                                     NoiseControlSettings(
                                                         modifier = Modifier.padding(vertical = 8.dp).height(64.dp),
-                                                        showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0) == 1.toByte(),
-                                                        noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0)?.toInt() ?: 2,
+                                                        showOffListeningMode = deviceState.showOffListeningMode(deviceMetadata.model),
+                                                        noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
                                                             CoroutineScope(Dispatchers.IO).launch {
                                                                 (device as AppleDevice).setControlCommand(

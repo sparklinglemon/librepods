@@ -288,7 +288,7 @@ fun AppleSettingsScreen(
                 item(key = "listening_mode") {
                     NoiseControlSettings(
                         modifier = Modifier.height(100.dp),
-                        showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
+                        showOffListeningMode = state.showOffListeningMode(metadata.model),
                         noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
                         onNoiseControlModeChanged = {
                             setControlCommandInt(
@@ -536,14 +536,18 @@ fun AppleSettingsScreen(
                 )
             }
 
-            if (baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) && (metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 8)) {
+            if (metadata.model.isAirPodsPro2 || (baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) &&
+                    (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 8)) {
                 item(key = "spacer_off_listening") { Spacer(modifier = Modifier.height(16.dp)) }
                 item(key = "off_listening") {
                     val id = ControlCommandIdentifier.ALLOW_OFF_OPTION
                     StyledToggle(
                         label = stringResource(R.string.off_listening_mode),
-                        description = stringResource(R.string.off_listening_mode_description),
-                        checked = state.controlStates[id]?.getOrNull(0) == 0x01.toByte(),
+                        description = stringResource(
+                            if (metadata.model.isAirPodsPro2) R.string.off_listening_mode_pro2_description
+                            else R.string.off_listening_mode_description
+                        ),
+                        checked = state.offListeningEnabled,
                         onCheckedChange = { setControlCommandBoolean(id, it) }
                     )
                 }

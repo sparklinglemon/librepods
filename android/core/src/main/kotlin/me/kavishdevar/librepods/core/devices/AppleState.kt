@@ -62,4 +62,11 @@ data class AppleState(
     val heartRateInterval: Duration = 1.seconds,
 
     val aacpPackets: List<AACPPacket> = emptyList(),
-): DeviceState
+): DeviceState {
+    val offListeningEnabled: Boolean
+        get() = controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull()?.toInt() == 1
+
+    fun showOffListeningMode(model: AirPodsModel): Boolean =
+        model.isAirPodsPro2 || offListeningEnabled ||
+            controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() == 1
+}

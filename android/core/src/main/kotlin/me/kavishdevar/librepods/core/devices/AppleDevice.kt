@@ -191,9 +191,26 @@ class AppleDevice(
         }
     }
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean = aacp.sendControlCommand(identifier.value, value)
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte): Boolean = aacp.sendControlCommand(identifier.value, value)
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean = aacp.sendControlCommand(identifier.value, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean {
+        // A different host can disable Off. Re-enable it only on an explicit request,
+        // never by changing the active listening mode when a device connects.
+        val mode = value.firstOrNull()?.toInt()
+        val selectingOff = identifier == ControlCommandIdentifier.LISTENING_MODE && mode == 1
+        val addingOff = identifier == ControlCommandIdentifier.LISTENING_MODE_CONFIGS &&
+            mode != null && (mode and 1) != 0 &&
+            ((state.value.controlStates[identifier]?.firstOrNull()?.toInt() ?: 0) and 1) == 0
+        if ((selectingOff || addingOff) && metadata.value.model.isAirPodsPro2) {
+            if (!aacp.sendControlCommand(ControlCommandIdentifier.ALLOW_OFF_OPTION.value, true)) return false
+        }
+        return aacp.sendControlCommand(identifier.value, value)
+    }
+
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte): Boolean =
+        setControlCommand(identifier, byteArrayOf(value))
+
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean =
+        setControlCommand(identifier, value.toByte())
+
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean = aacp.sendControlCommand(identifier.value, value)
 
     suspend fun writeATTCharacteristic(handle: ATTHandle, value: ByteArray): Boolean {

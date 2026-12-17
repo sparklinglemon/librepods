@@ -119,7 +119,7 @@ fun LongPress(
                     title = stringResource(R.string.listening_mode),
                     description = stringResource(R.string.press_and_hold_listening_mode_description)
                 ) {
-                    if (state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.get(0) == 1.toByte()) {
+                    if (state.showOffListeningMode(uiState.metadata.model)) {
                         styledListItem(
                             contentText = stringResource(R.string.off),
                             supportingText = stringResource(R.string.listening_mode_off_description),
@@ -130,7 +130,7 @@ fun LongPress(
                             orientation = StyledListItemOrientation.Vertical,
                             leadingContent = {
                                 Icon(
-                                    painter = painterResource(R.drawable.ic_noise_cancellation),
+                                    painter = painterResource(R.drawable.ic_listening_off),
                                     contentDescription = "Icon",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier

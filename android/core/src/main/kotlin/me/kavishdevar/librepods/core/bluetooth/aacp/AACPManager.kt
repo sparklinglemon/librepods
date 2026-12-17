@@ -606,6 +606,8 @@ class AACPManager(private val device: AppleDevice) {
 
         val packet = ControlCommandPacket.create(controlCommand)
 
+        if (!sendPacket(packet)) return false
+
         device.updateState {
             it.copy(
                 controlStates = it.controlStates.toMutableMap().apply {
@@ -614,7 +616,7 @@ class AACPManager(private val device: AppleDevice) {
             )
         }
 
-        return sendPacket(packet)
+        return true
     }
 
     fun sendControlCommand(identifier: Byte, value: Byte): Boolean = sendControlCommand(identifier, byteArrayOf(value))

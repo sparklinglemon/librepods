@@ -47,6 +47,9 @@ enum class AirPodsModel {
     AIRPODS_MAX_2,
     UNKNOWN;
 
+    val isAirPodsPro2: Boolean
+        get() = this == AIRPODS_PRO_2_LIGHTNING || this == AIRPODS_PRO_2_USBC
+
     companion object {
         fun fromModelNumber(modelNumber: String): AirPodsModel {
             return AirPodsSpecs.specs.entries.firstOrNull { (_, spec) ->

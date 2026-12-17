@@ -1037,7 +1037,7 @@ class LibrePodsService: Service() {
                             startActivity(intent)
                         },
 
-                        showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
+                        showOffListeningMode = state.showOffListeningMode(metadata.model),
                         noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
                         onNoiseControlModeChanged = {
                             device.setControlCommand(
@@ -1097,9 +1097,9 @@ class LibrePodsService: Service() {
                             .setPriority(NotificationCompat.PRIORITY_LOW)
                             .setOngoing(true)
                     if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        if (device.state.value.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0) == 0x01.toByte()) {
+                        if (device.state.value.showOffListeningMode(device.metadata.value.model)) {
                             updatedNotificationBuilder.addAction(
-                                R.drawable.ic_noise_cancellation,
+                                R.drawable.ic_listening_off,
                                 getString(R.string.off),
                                 PendingIntent.getService(
                                     this,
