@@ -66,16 +66,14 @@ object MediaController {
 
     private var localMac: String? = null
 
-    private var musicPlayed: () -> Unit = {}
+    private var musicPlayed: (() -> Unit)? = null
 
     fun initialize(audioManager: AudioManager, sharedPreferences: SharedPreferences, localMac: String?, musicPlayed: () -> Unit) {
         this.localMac = localMac
-        if (this::audioManager.isInitialized) {
-            return
-        }
+        if (this.musicPlayed != null) release()
         this.audioManager = audioManager
         this.sharedPreferences = sharedPreferences
-        this.musicPlayed = MediaController.musicPlayed
+        this.musicPlayed = musicPlayed
         Log.d("MediaController", "Initializing MediaController")
         relativeVolume = sharedPreferences.getBoolean("relative_conversation_awareness_volume", false)
         conversationAwarenessVolume = sharedPreferences.getInt("conversation_awareness_volume", (audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 0.4).toInt())
@@ -98,6 +96,16 @@ object MediaController {
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
 
         audioManager.registerAudioPlaybackCallback(cb, null)
+    }
+
+    fun release() {
+        if (musicPlayed == null) return
+        musicPlayed = null
+        audioManager.unregisterAudioPlaybackCallback(cb)
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
+        handler.removeCallbacksAndMessages(null)
+        lastKnownIsMusicActive = null
+        pausedForOtherDevice = false
     }
 
     val cb = object : AudioManager.AudioPlaybackCallback() {
@@ -162,7 +170,7 @@ object MediaController {
                         if (!pausedWhileTakingOver) {
 //                            TODO
 //                            ServiceManager.getService()?.takeOver("music")
-                            musicPlayed()
+                            musicPlayed?.invoke()
                         }
                     } else {
                         Log.d("MediaController", "Skipping take-over due to recent ownership loss or no new music/movie")
@@ -197,7 +205,7 @@ object MediaController {
                         Log.d("MediaController", "Music/movie is active and not pausedWhileTakingOver; requesting takeOver")
 //                        TODO
 //                        ServiceManager.getService()?.takeOver("music")
-                        musicPlayed()
+                        musicPlayed?.invoke()
                     } else {
                         Log.d("MediaController", "Skipping take-over due to recent ownership loss")
                     }

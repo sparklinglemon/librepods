@@ -167,6 +167,7 @@ class LibrePodsService: Service() {
     }
 
     private var isCallRinging = false
+    private var registeredTelephonyManager: TelephonyManager? = null
 
     private val telephonyCallback = object: TelephonyCallback(), TelephonyCallback.CallStateListener {
         override fun onCallStateChanged(state: Int) {
@@ -293,6 +294,7 @@ class LibrePodsService: Service() {
                 mainExecutor,
                 telephonyCallback
             )
+            registeredTelephonyManager = telephonyManager
         }
 
         startForegroundNotification()
@@ -341,6 +343,9 @@ class LibrePodsService: Service() {
 
     override fun onDestroy() {
         unregisterBluetoothReceivers()
+        registeredTelephonyManager?.unregisterTelephonyCallback(telephonyCallback)
+        registeredTelephonyManager = null
+        MediaController.release()
         bleManager.stop()
         serviceCoroutineScope.cancel("Service stopped")
         super.onDestroy()
