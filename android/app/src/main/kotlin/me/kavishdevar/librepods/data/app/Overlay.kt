@@ -4,13 +4,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 
-
+@Serializable
 sealed interface OverlayBackgroundColor {
+    @Serializable @SerialName("Surface")
     data object Surface: OverlayBackgroundColor
+    @Serializable @SerialName("SurfaceContainer")
     data object SurfaceContainer: OverlayBackgroundColor
+    @Serializable @SerialName("Custom")
     data class Custom(val colorValue: Long): OverlayBackgroundColor
 
+    @Serializable @SerialName("Default")
     data class Default(val overlayType: OverlayType): OverlayBackgroundColor
 }
 

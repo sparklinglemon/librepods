@@ -19,6 +19,8 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
 import android.annotation.SuppressLint
+import androidx.compose.ui.platform.LocalHapticFeedback
+import me.kavishdevar.librepods.presentation.design.tap
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.view.RoundedCorner
@@ -128,6 +130,7 @@ fun StyledScaffold(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val haptics = LocalHapticFeedback.current
             Scaffold(
                 containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -158,7 +161,7 @@ fun StyledScaffold(
                                     Row {
                                         Spacer(modifier = Modifier.width(12.dp))
                                         FilledTonalIconButton(
-                                            onClick = navigateBack,
+                                            onClick = { haptics.tap(); navigateBack() },
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .size(

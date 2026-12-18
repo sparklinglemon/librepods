@@ -7,6 +7,7 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import com.materialkolor.PaletteStyle
+import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.data.app.AccessibilitySettings
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
@@ -17,6 +18,7 @@ import me.kavishdevar.librepods.data.app.LibrePodsHazeBlurStyle
 import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 
+@Serializable
 @Entity
 data class AppSettingsEntity(
     @PrimaryKey
@@ -33,6 +35,7 @@ data class AppSettingsEntity(
     @ColumnInfo(defaultValue = "TonalSpot")
     val paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
 
+    @Serializable(with = ArgbSerializer::class)
     val overrideMaterialColor: Color = Color(0xFF007AFF),
 
     @ColumnInfo(defaultValue = "X'BFFF'")

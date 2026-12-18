@@ -19,7 +19,8 @@ sealed interface Screen: NavKey {
 
     @Serializable
     data class AppleScreen(
-        override val macAddress: MacAddress
+        override val macAddress: MacAddress,
+        val section: DeviceSection = DeviceSection.Home
     ): DeviceScreen
 
     @Serializable
@@ -168,3 +169,6 @@ sealed interface Screen: NavKey {
 sealed interface DeviceScreen : Screen {
     val macAddress: MacAddress
 }
+
+@Serializable
+enum class DeviceSection { Home, Sound, Controls }

@@ -76,7 +76,11 @@ import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.data.app.resolve
 import me.kavishdevar.librepods.presentation.components.apple.BatteryIndicator
-import me.kavishdevar.librepods.presentation.components.apple.BatteryView
+import me.kavishdevar.librepods.presentation.components.apple.DeviceBattery
+import me.kavishdevar.librepods.presentation.components.apple.ChargeGauge
+import me.kavishdevar.librepods.presentation.components.apple.pairedReading
+import me.kavishdevar.librepods.presentation.components.apple.reading
+import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
@@ -101,6 +105,7 @@ fun ProximityCardContent(
     onClosed: () -> Unit,
     airPodsConnected: Boolean = false
 ) {
+    val reduceMotion = LocalAccessibilitySettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val visibilityState = remember {
         MutableTransitionState(false)
     }
@@ -110,7 +115,7 @@ fun ProximityCardContent(
     }
 
     LaunchedEffect(visibilityState.isIdle, visibilityState.currentState) {
-        if (visibilityState.isIdle && !visibilityState.currentState) {
+        if (cardState == ProximityCardState.CLOSED && visibilityState.isIdle && !visibilityState.currentState) {
             onClosed()
         }
     }
@@ -125,7 +130,7 @@ fun ProximityCardContent(
 
     val context = LocalContext.current
 
-    val videoResId = remember(darkTheme) {
+    val themedVideo = remember(darkTheme, videoResId) {
         val config = Configuration(context.resources.configuration).apply {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
                 if (darkTheme) Configuration.UI_MODE_NIGHT_YES
@@ -164,11 +169,11 @@ fun ProximityCardContent(
     ) {
         AnimatedVisibility(
             visibleState = visibilityState,
-            enter = slideInVertically(
+            enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInVertically(
                 initialOffsetY = { it },
                 animationSpec = tween(durationMillis = 300)
             ),
-            exit = slideOutVertically(
+            exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutVertically(
                 targetOffsetY = { it },
                 animationSpec = tween(durationMillis = 250)
             )
@@ -184,7 +189,7 @@ fun ProximityCardContent(
                         onDragStopped = { velocity ->
                             coroutineScope.launch {
                                 if (offsetY.value > 120f || velocity > 1000f) {
-                                    offsetY.animateTo(600f, tween(150))
+                                    if (!reduceMotion) offsetY.animateTo(600f, tween(150))
                                     onClosed()
                                 } else {
                                     offsetY.animateTo(
@@ -220,7 +225,7 @@ fun ProximityCardContent(
                                 .clickable(
                                     onClick = {
                                         coroutineScope.launch {
-                                            offsetY.animateTo(600f, tween(150))
+                                            if (!reduceMotion) offsetY.animateTo(600f, tween(150))
                                             onClosed()
                                         }
                                     }
@@ -257,19 +262,10 @@ fun ProximityCardContent(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (settings.useVideo) {
-                            VideoBatteryLayout(
-                                batteryList = batteries,
-                                videoResId = videoResId,
-                                surfaceColor = backgroundColor
-                            )
+                        if (settings.useVideo && !reduceMotion) {
+                            VideoBatteryLayout(batteries, themedVideo, textColor)
                         } else {
-                            BatteryView(
-                                batteryList = batteries,
-                                primaryImageRes = primaryImageRes,
-                                caseImageRes = caseImageRes,
-                                surfaceColor = backgroundColor
-                            )
+                            DeviceBattery(primaryImageRes, caseImageRes, batteries, paired = true, text = textColor)
                         }
                     }
 
@@ -298,7 +294,7 @@ fun ProximityCardContent(
 private fun VideoBatteryLayout(
     batteryList: Set<Battery>,
     @RawRes videoResId: Int,
-    surfaceColor: Color
+    textColor: Color
 ) {
     val headsetBattery = batteryList.find { it.component == BatteryComponent.HEADSET }
 
@@ -323,72 +319,11 @@ private fun VideoBatteryLayout(
         }
 
         if (headsetBattery != null) {
-            BatteryIndicator(
-                battery = headsetBattery,
-                surfaceColor = surfaceColor,
-                showIcon = false
-            )
+            ChargeGauge(headsetBattery, textColor)
         } else {
-            val left = batteryList.find { it.component == BatteryComponent.LEFT }
-            val right = batteryList.find { it.component == BatteryComponent.RIGHT }
-            val case = batteryList.find { it.component == BatteryComponent.CASE }
-
-            val singleDisplayed = left != null && right != null && left.status == right.status && (left.level - right.level).absoluteValue < 3
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (singleDisplayed) {
-                        BatteryIndicator(
-                            battery = left,
-                            surfaceColor = surfaceColor,
-                            showIcon = false
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            if (left != null && left.level > 0) {
-                                BatteryIndicator(
-                                    battery = left,
-                                    surfaceColor = surfaceColor
-                                )
-                            }
-
-                            if (left != null && right != null && left.level > 0 && right.level > 0) {
-                                Spacer(modifier = Modifier.width(16.dp))
-                            }
-
-                            if (right != null && right.level > 0) {
-                                BatteryIndicator(
-                                    battery = right,
-                                    surfaceColor = surfaceColor
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (case != null) {
-                        BatteryIndicator(
-                            battery = case,
-                            surfaceColor = surfaceColor,
-                            showIcon = !singleDisplayed
-                        )
-                    }
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                ChargeGauge(batteryList.pairedReading(), textColor)
+                ChargeGauge(batteryList.reading(BatteryComponent.CASE), textColor)
             }
         }
     }
@@ -440,6 +375,7 @@ fun LoopingVideoView(
                             val uri = Uri.parse("android.resource://${ctx.packageName}/$videoResId")
                             setDataSource(ctx, uri)
                             setSurface(surface)
+                            surface.release()
                             isLooping = true
                             setOnInfoListener { _, what, _ ->
                                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
@@ -464,10 +400,6 @@ fun LoopingVideoView(
 
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
                         if (!isVideoReady) isVideoReady = true
-                        val mp = mediaPlayer ?: return
-                        if (mp.isPlaying && mp.duration > 0 && mp.currentPosition >= mp.duration - 60) {
-                            mp.seekTo(0)
-                        }
                     }
                 }
             }

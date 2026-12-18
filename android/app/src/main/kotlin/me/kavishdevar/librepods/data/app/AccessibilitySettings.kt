@@ -4,6 +4,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AccessibilitySettings(
+    val hiddenMode: ListeningOption? = null,
+    val haptics: Boolean = true,
+    val reduceMotion: Boolean = false,
     val differentiateWithoutColor: Boolean = false,
 
     val reduceTransparency: Boolean = false,

@@ -44,7 +44,6 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.services.LibrePodsService
 
 class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
@@ -101,15 +100,12 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
         setContent {
             val settings by appDataRepository.settings.collectAsState()
 
-            val darkTheme = when (settings.nightMode) {
-                NightTheme.Dark -> true
-                NightTheme.Light -> false
-                NightTheme.System -> isSystemInDarkTheme()
-            }
+            val darkTheme = isSystemInDarkTheme()
 
             LibrePodsTheme(
                 design = Design(
                     system = settings.designSystem,
+                    colorStyle = me.kavishdevar.librepods.data.app.ColorStyle.Wallpaper,
                     iconStyle = settings.iconStyle
                 ),
                 darkTheme = darkTheme

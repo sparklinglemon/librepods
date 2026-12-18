@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeInput
+import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.common.AppInfoCard
@@ -78,6 +79,7 @@ import kotlin.system.exitProcess
 
 @Composable
 fun AppSettingsScreen(
+    devices: List<AppleDevice>,
     viewModel: AppSettingsViewModel = viewModel(),
     navigateBack: (() -> Unit)?,
     navigateToOpenSourceLicenses: () -> Unit,
@@ -116,6 +118,10 @@ fun AppSettingsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            ModePreferences(state.settings.accessibilitySettings) { hidden ->
+                viewModel.updateSettings { it.copy(accessibilitySettings = it.accessibilitySettings.copy(hiddenMode = hidden)) }
+            }
+            Spacer(Modifier.height(16.dp))
             if (state.state.hasConnectedToAACP) {
                 StyledListItem(
                     contentText = stringResource(R.string.appearance),
@@ -125,6 +131,20 @@ fun AppSettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 StyledList(title = stringResource(R.string.interaction)) {
+                    styledToggle(
+                        label = stringResource(R.string.lp_haptics),
+                        checked = state.settings.accessibilitySettings.haptics,
+                        onCheckedChange = { enabled ->
+                            viewModel.updateSettings { it.copy(accessibilitySettings = it.accessibilitySettings.copy(haptics = enabled)) }
+                        }
+                    )
+                    styledToggle(
+                        label = stringResource(R.string.lp_motion),
+                        checked = state.settings.accessibilitySettings.reduceMotion,
+                        onCheckedChange = { enabled ->
+                            viewModel.updateSettings { it.copy(accessibilitySettings = it.accessibilitySettings.copy(reduceMotion = enabled)) }
+                        }
+                    )
                     styledToggle(
                         label = stringResource(R.string.swipe_anywhere_to_go_back),
                         checked = state.settings.swipeAnywhereForBack,
@@ -203,23 +223,16 @@ fun AppSettingsScreen(
                     )
                 }
 
-                styledToggle(
-                    label = stringResource(R.string.enable_debug_mode),
-                    description = stringResource(R.string.debug_mode_description),
-                    checked = state.settings.debugMode,
-                    onCheckedChange = { checked ->
-                        viewModel.updateSettings {
-                            it.copy(debugMode = checked)
-                        }
-                    }
-                )
-
                 styledListItem(
                     contentText = stringResource(R.string.ble_settings),
                     orientation = StyledListItemOrientation.Vertical,
                     onClick = navigateToBleSettingsScreen
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            BackupSettings(viewModel, devices, backdrop)
 
             Spacer(modifier = Modifier.height(16.dp))
 

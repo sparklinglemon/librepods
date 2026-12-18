@@ -1,5 +1,17 @@
 package me.kavishdevar.librepods.presentation.viewmodel
 
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.database.app.SettingsBackup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +37,54 @@ data class AppUiState(
 class AppSettingsViewModel(
     private val appDataRepository: AppDataRepository,
 ) : ViewModel() {
+
+    var pendingRestore by mutableStateOf<SettingsBackup?>(null)
+        private set
+    var backupBusy by mutableStateOf(false)
+        private set
+    var backupMessage by mutableStateOf<Int?>(null)
+        private set
+
+    fun clearBackupMessage() { backupMessage = null }
+    fun cancelRestore() { pendingRestore = null }
+
+    private fun transfer(error: Int, operation: suspend () -> Unit) {
+        if (backupBusy) return
+        backupBusy = true
+        viewModelScope.launch {
+            try {
+                operation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                backupMessage = error
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
+
+    fun exportSettings(resolver: ContentResolver, uri: Uri, devices: List<AppleDevice>) =
+        transfer(R.string.export_failed) {
+            withContext(Dispatchers.IO) {
+                val bytes = appDataRepository.snapshot(devices).encode()
+                checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }
+            backupMessage = R.string.export_complete
+        }
+
+    fun previewRestore(resolver: ContentResolver, uri: Uri) = transfer(R.string.backup_invalid) {
+        pendingRestore = withContext(Dispatchers.IO) {
+            checkNotNull(resolver.openInputStream(uri)).use { SettingsBackup.read(it) }
+        }
+    }
+
+    fun confirmRestore(devices: List<AppleDevice>) = transfer(R.string.restore_failed) {
+        val backup = pendingRestore ?: return@transfer
+        pendingRestore = null
+        appDataRepository.restore(backup, devices)
+        backupMessage = R.string.restore_complete
+    }
 
     private val xposedRemotePref = XposedRemotePrefProvider.create()
 

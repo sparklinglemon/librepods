@@ -34,6 +34,8 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
+import me.kavishdevar.librepods.data.app.DeviceRecency
+import me.kavishdevar.librepods.data.app.visibleModes
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.health.connect.client.permission.HealthPermission
@@ -589,6 +591,9 @@ class LibrePodsService: Service() {
         serviceCoroutineScope.launch {
             var previousConnectionState = ConnectionState.DISCONNECTED
             device.connectionState.collect { state ->
+                if (state == ConnectionState.CONNECTED && previousConnectionState != state) {
+                    DeviceRecency.connected(this@LibrePodsService, device.macAddress)
+                }
                 if (proximityCardWindow.isVisible) proximityCardWindow.updateConnectionState(state == ConnectionState.CONNECTED)
 
                 if (previousConnectionState == ConnectionState.DISCONNECTED && state == ConnectionState.AVAILABLE) {
@@ -634,7 +639,13 @@ class LibrePodsService: Service() {
     }
 
     fun observeAppSettings(): Job = serviceCoroutineScope.launch(Dispatchers.Main) {
+        var hidden = appDataRepository.settings.value.accessibilitySettings.hiddenMode
         appDataRepository.settings.collect { settings ->
+            if (settings.accessibilitySettings.hiddenMode != hidden) {
+                hidden = settings.accessibilitySettings.hiddenMode
+                devices.value.values.filter { it.connectionState.value == ConnectionState.CONNECTED }
+                    .forEach { updateDeviceNotification(it) }
+            }
             updateBleScan()
             islandWindow.updateSettings(settings)
         }
@@ -744,6 +755,7 @@ class LibrePodsService: Service() {
                             islandWindow.updateBattery(displayBatteryLevel)
                         }
 
+                        DeviceRecency.rememberCharge(this@LibrePodsService, device.macAddress, state.battery)
                         if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
 
                         updateDeviceNotification(device = device)
@@ -1097,65 +1109,36 @@ class LibrePodsService: Service() {
                             .setPriority(NotificationCompat.PRIORITY_LOW)
                             .setOngoing(true)
                     if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        if (device.state.value.showOffListeningMode(device.metadata.value.model)) {
-                            updatedNotificationBuilder.addAction(
-                                R.drawable.ic_listening_off,
-                                getString(R.string.off),
-                                PendingIntent.getService(
-                                    this,
-                                    notificationId + 1,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 1)
-                                    },
+                        val state = device.state.value
+                        val modes = state.visibleModes(device.metadata.value.model, appDataRepository.settings.value.accessibilitySettings)
+                        if (modes.isNotEmpty()) {
+                            val active = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt()
+                            val views = RemoteViews(packageName, R.layout.mode_notification)
+                            val battery = state.battery.joinToString("  ") { "${it.component.name.first()} ${it.level}%" }
+                            views.setTextViewText(R.id.device_summary, "${device.metadata.value.name}  $battery")
+                            val slots = listOf(R.id.mode_slot_0, R.id.mode_slot_1, R.id.mode_slot_2, R.id.mode_slot_3)
+                            slots.forEachIndexed { index, slot ->
+                                val mode = modes.getOrNull(index)
+                                views.setViewVisibility(slot, if (mode == null) View.GONE else View.VISIBLE)
+                                if (mode == null) return@forEachIndexed
+                                views.setImageViewResource(slot, mode.icon)
+                                views.setContentDescription(slot, getString(mode.label))
+                                views.setInt(slot, "setBackgroundResource", if (mode.command == active) R.drawable.mode_notification_selected else 0)
+                                val command = Intent(this, LibrePodsService::class.java).apply {
+                                    action = LibrePodsIntents.ACTION_SET_ANC_MODE
+                                    identifier = "${device.macAddress.value}/${mode.command}"
+                                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                                    putExtra(LibrePodsIntents.Extras.ANC_MODE, mode.command)
+                                }
+                                views.setOnClickPendingIntent(slot, PendingIntent.getService(
+                                    this, notificationId, command,
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
+                                ))
+                            }
+                            updatedNotificationBuilder.setOnlyAlertOnce(true)
+                                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                                .setCustomBigContentView(views)
                         }
-                        updatedNotificationBuilder
-                            .addAction(
-                                R.drawable.ic_transparency, // icon never shows up?? (tested on AOSP ROMs)
-                                getString(R.string.transparency),
-                                PendingIntent.getService(
-                                    this,
-                                    notificationId + 3,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 3)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
-                            .addAction(
-                                R.drawable.ic_adaptive,
-                                getString(R.string.adaptive),
-                                PendingIntent.getService(
-                                    this,
-                                    notificationId + 4,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 4)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
-                            .addAction(
-                                R.drawable.ic_noise_cancellation,
-                                getString(R.string.noise_cancellation),
-                                PendingIntent.getService(
-                                    this,
-                                    notificationId + 2,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 2)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
                     } else {
                         updatedNotificationBuilder.addAction(
                             R.drawable.ic_power,

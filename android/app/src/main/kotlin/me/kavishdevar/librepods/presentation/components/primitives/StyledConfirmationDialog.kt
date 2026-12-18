@@ -19,6 +19,9 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.platform.LocalHapticFeedback
+import me.kavishdevar.librepods.presentation.design.confirm
+import me.kavishdevar.librepods.presentation.design.tap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -73,6 +76,7 @@ fun StyledConfirmationDialog(
     backdrop: LayerBackdrop,
 ) {
     val design = LocalDesign.current
+    val haptics = LocalHapticFeedback.current
 
     AnimatedVisibility(
         visible = showDialog.value,
@@ -106,7 +110,7 @@ fun StyledConfirmationDialog(
                         )
                         Row(modifier = Modifier.align(Alignment.End)) {
                             TextButton(
-                                onClick = onDismiss
+                                onClick = { haptics.tap(); onDismiss() }
                             ) {
                                 Text(
                                     text = dismissText,
@@ -115,7 +119,7 @@ fun StyledConfirmationDialog(
                                 )
                             }
                             TextButton(
-                                onClick = onConfirm
+                                onClick = { haptics.confirm(); onConfirm() }
                             ) {
                                 Text(
                                     text = confirmText,

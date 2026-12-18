@@ -21,7 +21,7 @@ data class ProximityCardSettings(
 
     val centerOnTablet: Boolean = true,
 
-    val useVideo: Boolean = false,
+    val useVideo: Boolean = true,
 
     val requireBothBudsInCase: Boolean = true,
 

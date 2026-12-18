@@ -137,6 +137,9 @@ fun RenderScreenContent(
             val right = stringResource(R.string.right)
 
             AppleSettingsRoute(
+                section = screen.section,
+                openSection = { navigate(Screen.AppleScreen(screen.macAddress, it)) },
+                openAppSettings = { navigate(Screen.AppSettings) },
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
                 navigateToRename = { navigate(Screen.Rename(screen.macAddress)) },
@@ -178,6 +181,7 @@ fun RenderScreenContent(
             val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
 
             AppSettingsScreen(
+                devices = devices.values.filterIsInstance<AppleDevice>(),
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack,
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
@@ -448,7 +452,6 @@ fun RenderScreenContent(
             AppAppearanceSettingsRoute(
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack,
-                navigateToAppColorSettingsScreen = { navigate(Screen.AppColorSettings) },
                 navigateToHazeSettingsScreen = { navigate(Screen.HazeSettings) }
             )
         }

@@ -47,7 +47,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import kotlin.math.roundToInt
 
@@ -286,16 +285,12 @@ class IslandWindow(
             setViewTreeViewModelStoreOwner(lifecycleOwner)
 
             setContent {
-                val darkTheme = when (currentAppSettings.nightMode) {
-                    NightTheme.Dark -> true
-                    NightTheme.Light -> false
-                    NightTheme.System -> isSystemInDarkTheme()
-                }
+                val darkTheme = isSystemInDarkTheme()
 
                 LibrePodsTheme(
                     design = Design(
                         system = currentAppSettings.designSystem,
-                        colorStyle = currentAppSettings.colorStyle,
+                        colorStyle = me.kavishdevar.librepods.data.app.ColorStyle.Wallpaper,
                         overrideMaterialColor = currentAppSettings.overrideMaterialColor,
                         contrastLevel = currentAppSettings.contrastLevel
                     ),

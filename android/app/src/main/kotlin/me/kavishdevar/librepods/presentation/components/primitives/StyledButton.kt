@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
 import android.graphics.RuntimeShader
+import me.kavishdevar.librepods.presentation.design.tap
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -101,6 +102,8 @@ fun StyledButton(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val feedback = LocalHapticFeedback.current
+            val onClick = { feedback.tap(); onClick() }
             when (materialButtonStyle) {
                 MaterialButtonStyle.Filled -> {
                     Button(

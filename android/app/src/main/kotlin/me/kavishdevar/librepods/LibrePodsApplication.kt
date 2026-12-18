@@ -32,7 +32,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         private set
 
     val appleRepository by lazy { AppleRepository(database.appleDao()) }
-    val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
+    val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao(), database.appleDao()) }
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 
     val recordingRepository by lazy { RecordingRepository(applicationContext) }

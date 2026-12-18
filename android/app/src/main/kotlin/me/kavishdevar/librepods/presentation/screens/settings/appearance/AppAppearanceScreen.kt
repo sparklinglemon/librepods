@@ -18,7 +18,6 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.IconStyle
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -29,7 +28,6 @@ import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 fun AppAppearanceSettingsRoute(
     viewModel: AppSettingsViewModel,
     navigateBack: (() -> Unit)?,
-    navigateToAppColorSettingsScreen: () -> Unit,
     navigateToHazeSettingsScreen: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -37,18 +35,11 @@ fun AppAppearanceSettingsRoute(
 
     AppAppearanceSettingsScreen(
         navigateBack = navigateBack,
-        navigateToAppColorSettingsScreen = navigateToAppColorSettingsScreen,
         navigateToHazeSettingsScreen = navigateToHazeSettingsScreen,
         designSystem = settings.designSystem,
         onDesignSystemChanged = { designSystem ->
             viewModel.updateSettings {
                 it.copy(designSystem = designSystem)
-            }
-        },
-        nightMode = settings.nightMode,
-        onNightModeChanged = { nightMode ->
-            viewModel.updateSettings {
-                it.copy(nightMode = nightMode)
             }
         },
         iconStyle = settings.iconStyle,
@@ -69,12 +60,9 @@ fun AppAppearanceSettingsRoute(
 @Composable
 fun AppAppearanceSettingsScreen(
     navigateBack: (() -> Unit)? = null,
-    navigateToAppColorSettingsScreen: () -> Unit,
     navigateToHazeSettingsScreen: () -> Unit,
     designSystem: DesignSystem,
     onDesignSystemChanged: (DesignSystem) -> Unit,
-    nightMode: NightTheme,
-    onNightModeChanged: (NightTheme) -> Unit,
     iconStyle: IconStyle,
     onIconStyleChanged: (IconStyle) -> Unit,
     fontSettings: FontSettings,
@@ -93,26 +81,6 @@ fun AppAppearanceSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(topPadding))
-
-            StyledList {
-                styledListItem(
-                    contentText = stringResource(R.string.light),
-                    selected = nightMode == NightTheme.Light,
-                    onClick = { onNightModeChanged(NightTheme.Light) },
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.system),
-                    selected = nightMode == NightTheme.System,
-                    onClick = { onNightModeChanged(NightTheme.System) },
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.dark),
-                    selected = nightMode == NightTheme.Dark,
-                    onClick = { onNightModeChanged(NightTheme.Dark) },
-                )
-            }
 
             StyledList(
                 title = stringResource(R.string.design_system),
@@ -173,11 +141,6 @@ fun AppAppearanceSettingsScreen(
                     onClick = { onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.Inter)) },
                 )
             }
-
-            StyledListItem(
-                contentText = stringResource(R.string.color),
-                onClick = navigateToAppColorSettingsScreen
-            )
 
             StyledListItem(
                 contentText = stringResource(R.string.blur_and_glass_effects),

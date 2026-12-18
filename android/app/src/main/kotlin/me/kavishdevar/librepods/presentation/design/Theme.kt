@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.design
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -32,6 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.materialkolor.material3.rememberDynamicColorScheme
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeProgressive
@@ -96,6 +101,20 @@ private val DefaultLightColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFF8D8D8D)
 )
 
+/** Every component reads its animations from the motion scheme, so Reduce motion applies app-wide. */
+private object ReducedMotionScheme : MotionScheme {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
+}
+
+private object SilentHaptics : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
+
 @Composable
 fun LibrePodsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -112,6 +131,7 @@ fun LibrePodsTheme(
     }
 
     CompositionLocalProvider(
+        LocalHapticFeedback provides if (accessibilitySettings.haptics) LocalHapticFeedback.current else SilentHaptics,
         LocalDesign provides design,
         LocalAccessibilitySettings provides accessibilitySettings,
         LocalIcons provides when (design.iconStyle) {
@@ -142,7 +162,7 @@ fun LibrePodsTheme(
 
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = if (accessibilitySettings.reduceMotion) ReducedMotionScheme else MotionScheme.expressive(),
             typography = typography
         ) {
             val containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface.copy(0.3f) else MaterialTheme.colorScheme.surfaceContainer.copy(0.3f)

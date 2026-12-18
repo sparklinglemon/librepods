@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
 import androidx.compose.animation.animateColorAsState
+import me.kavishdevar.librepods.presentation.design.tap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -924,7 +925,7 @@ private fun StyledListItemContent(
                         selectedShape = RoundedCornerShape(24.dp),
                         hoveredShape = RoundedCornerShape(24.dp),
                     ),
-                    onClick = onClick ?: {},
+                    onClick = { onClick?.let { haptics.tap(); it() } },
                     leadingContent = leadingContent,
                     trailingContent = {
                         if (trailingContent == null) {

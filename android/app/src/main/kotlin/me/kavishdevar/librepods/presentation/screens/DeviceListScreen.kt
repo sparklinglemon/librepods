@@ -146,6 +146,10 @@ fun DeviceListScreen(
             }
         )
     ) { topPadding, bottomPadding ->
+        if (design.system == DesignSystem.Material) {
+            CompactDevices(devices, topPadding, bottomPadding, navigateToDevice)
+            return@StyledScaffold
+        }
         Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)

@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
 import androidx.compose.foundation.background
+import me.kavishdevar.librepods.presentation.design.toggle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -203,6 +204,12 @@ private fun StyledToggleContent(
     val m3eEnabled = design.system == DesignSystem.Material
 
     if (m3eEnabled) {
+        val change: (Boolean) -> Unit = { value ->
+            if (enabled && currentChecked != value) {
+                haptics.toggle(value)
+                onCheckedChange(value)
+            }
+        }
         val defaultShape = when {
             count == 1 -> RoundedCornerShape(24.dp)
 
@@ -230,11 +237,11 @@ private fun StyledToggleContent(
                     selectedShape = RoundedCornerShape(24.dp),
                     hoveredShape = RoundedCornerShape(24.dp),
                 ),
-                onClick = { onCheckedChange(!currentChecked) },
+                onClick = { change(!currentChecked) },
                 trailingContent = {
                     Switch(
                         checked = currentChecked,
-                        onCheckedChange = onCheckedChange,
+                        onCheckedChange = change,
                         modifier = Modifier.padding(end = if (header) 8.dp else 0.dp),
                         enabled = enabled,
                         thumbContent = if (LocalAccessibilitySettings.current.differentiateWithoutColor) {

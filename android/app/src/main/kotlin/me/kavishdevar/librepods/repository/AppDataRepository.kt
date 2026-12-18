@@ -8,6 +8,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.database.app.SettingsBackup
+import me.kavishdevar.librepods.database.apple.AppleDao
 import me.kavishdevar.librepods.database.app.AppSettingsDao
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.database.app.AppStateDao
@@ -16,6 +21,7 @@ import me.kavishdevar.librepods.database.app.AppStateEntity
 class AppDataRepository(
     private val settingsDao: AppSettingsDao,
     private val stateDao: AppStateDao,
+    private val appleDao: AppleDao,
 ) {
     private val initialized = CompletableDeferred<Unit>()
 
@@ -25,6 +31,7 @@ class AppDataRepository(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val settingsLock = Mutex()
     private val _settings = MutableStateFlow(AppSettingsEntity())
     val settings: StateFlow<AppSettingsEntity> = _settings.asStateFlow()
 
@@ -47,7 +54,25 @@ class AppDataRepository(
         _settings.value = newSettings
 
         scope.launch {
-            settingsDao.upsert(newSettings)
+            settingsLock.withLock { settingsDao.upsert(_settings.value) }
+        }
+    }
+
+    suspend fun snapshot(devices: List<AppleDevice>): SettingsBackup {
+        val saved = appleDao.getAll().associate { it.macAddress to it.settings }
+        val live = devices.associate { it.macAddress to it.settings.value }
+        return SettingsBackup(app = settings.value, devices = saved + live)
+    }
+
+    suspend fun restore(backup: SettingsBackup, devices: List<AppleDevice>) {
+        settingsLock.withLock {
+            appleDao.restoreSettings(backup.app, backup.devices)
+            _settings.value = backup.app
+            devices.forEach { device ->
+                backup.devices[device.macAddress]?.let { restored ->
+                    device.updateSettings { restored }
+                }
+            }
         }
     }
 

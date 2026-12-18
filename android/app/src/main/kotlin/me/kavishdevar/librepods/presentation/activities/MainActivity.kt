@@ -51,7 +51,6 @@ import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.repository.AppDataRepository
@@ -81,14 +80,7 @@ class MainActivity: ComponentActivity() {
         setContent {
             val settings by appDataRepository.settings.collectAsState()
 
-            val systemDarkTheme = isSystemInDarkTheme()
-
-            val darkTheme = when (settings.nightMode) {
-                NightTheme.Dark -> true
-                NightTheme.Light -> false
-                NightTheme.System -> systemDarkTheme
-            }
-
+            val darkTheme = isSystemInDarkTheme()
             val view = LocalView.current
             val window = (view.context as Activity).window
 
@@ -96,7 +88,7 @@ class MainActivity: ComponentActivity() {
                 WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
             }
 
-            LaunchedEffect(settings.swipeAnywhereForBack) {
+            LaunchedEffect(settings.useHighestRefreshRate) {
                 if (settings.useHighestRefreshRate) {
                     val display = getSystemService(DisplayManager::class.java)
                         .getDisplay(Display.DEFAULT_DISPLAY)
@@ -113,7 +105,7 @@ class MainActivity: ComponentActivity() {
             }
 
             CompositionLocalProvider(
-                LocalDebugMode provides settings.debugMode
+                LocalDebugMode provides false
             ) {
                 LibrePodsTheme(
                     design = Design(
@@ -123,7 +115,7 @@ class MainActivity: ComponentActivity() {
                         progressiveBlurEnabled = settings.progressiveBlurTopBar,
                         hazePerformanceMode = settings.hazePerformanceMode,
                         hazeBlurStyle = settings.hazeBlurStyle,
-                        colorStyle = settings.colorStyle,
+                        colorStyle = me.kavishdevar.librepods.data.app.ColorStyle.Wallpaper,
                         paletteStyle = settings.paletteStyle,
                         overrideMaterialColor = settings.overrideMaterialColor,
                         contrastLevel = settings.contrastLevel,

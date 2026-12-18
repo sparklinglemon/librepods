@@ -3,7 +3,16 @@ package me.kavishdevar.librepods.presentation.navigation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.design.LocalDesign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +62,7 @@ fun AppNavGraph(
                     wasConnected = true
                 }
 
-                ConnectionState.DISCONNECTED -> {
+                ConnectionState.DISCONNECTED, ConnectionState.AVAILABLE -> {
                     if (!wasConnected) return@collect
 
                     while (
@@ -85,6 +94,17 @@ fun AppNavGraph(
         )
     }
 
+    // Material 3 shared axis X: a short slide on the spatial spring with an effects fade.
+    val material = LocalDesign.current.system == DesignSystem.Material
+    val motion = MaterialTheme.motionScheme
+    val shift = with(LocalDensity.current) { 30.dp.roundToPx() }
+    val forward = if (!material) EnterTransition.None togetherWith ExitTransition.None
+    else (slideInHorizontally(motion.defaultSpatialSpec()) { shift } + fadeIn(motion.defaultEffectsSpec())) togetherWith
+        (slideOutHorizontally(motion.defaultSpatialSpec()) { -shift } + fadeOut(motion.fastEffectsSpec()))
+    val backward = if (!material) EnterTransition.None togetherWith ExitTransition.None
+    else (slideInHorizontally(motion.defaultSpatialSpec()) { -shift } + fadeIn(motion.defaultEffectsSpec())) togetherWith
+        (slideOutHorizontally(motion.defaultSpatialSpec()) { shift } + fadeOut(motion.fastEffectsSpec()))
+
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
@@ -114,9 +134,9 @@ fun AppNavGraph(
                         )
                     }
                 },
-                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None }
+                transitionSpec = { forward },
+                popTransitionSpec = { backward },
+                predictivePopTransitionSpec = { backward }
             )
         }
     }

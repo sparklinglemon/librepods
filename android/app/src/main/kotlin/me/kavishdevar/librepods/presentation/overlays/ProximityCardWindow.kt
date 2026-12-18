@@ -31,7 +31,6 @@ import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.data.app.Design
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -225,16 +224,12 @@ class ProximityCardWindow(
             setViewTreeViewModelStoreOwner(lifecycleOwner)
 
             setContent {
-                val darkTheme = when (currentAppSettings.nightMode) {
-                    NightTheme.Dark -> true
-                    NightTheme.Light -> false
-                    NightTheme.System -> isSystemInDarkTheme()
-                }
+                val darkTheme = isSystemInDarkTheme()
 
                 LibrePodsTheme(
                     design = Design(
                         system = currentAppSettings.designSystem,
-                        colorStyle = currentAppSettings.colorStyle,
+                        colorStyle = me.kavishdevar.librepods.data.app.ColorStyle.Wallpaper,
                         overrideMaterialColor = currentAppSettings.overrideMaterialColor,
                         contrastLevel = currentAppSettings.contrastLevel,
                         iconStyle = currentAppSettings.iconStyle
