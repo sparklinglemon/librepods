@@ -87,6 +87,19 @@
                 android:resource="@xml/battery_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".presentation.widgets.StatusWidget"
+            android:exported="false"
+            android:label="@string/lp_status_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/status_widget_info" />
+        </receiver>
+
         <activity
             android:name=".presentation.activities.MainActivity"
             android:exported="true"

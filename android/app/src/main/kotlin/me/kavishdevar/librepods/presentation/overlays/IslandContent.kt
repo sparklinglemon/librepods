@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.overlays
 
+import me.kavishdevar.librepods.data.app.visibleModes
+import me.kavishdevar.librepods.data.app.ListeningOption
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -86,7 +88,7 @@ fun IslandContent(
     onClosed: () -> Unit = {},
     resetTimer: () -> Unit = {},
 
-    showOffListeningMode: Boolean,
+    modes: List<ListeningOption>,
     noiseControlModeValue: Int,
     onNoiseControlModeChanged: (Int) -> Unit,
     adaptiveStrength: Int = 0,
@@ -437,7 +439,7 @@ fun IslandContent(
                 ){
                     NoiseControlSettings(
                         modifier = Modifier.fillMaxHeight(),
-                        showOffListeningMode = showOffListeningMode,
+                        modes = modes,
                         noiseControlModeValue = noiseControlModeValue,
                         onNoiseControlModeChanged = onNoiseControlModeChanged,
                         adaptiveStrength = adaptiveStrength,
@@ -468,7 +470,7 @@ fun IslandContentPreview(){
         onClosed = {},
         resetTimer = {},
 
-        showOffListeningMode = false,
+        modes = visibleModes(false, true, null),
         noiseControlModeValue = 0,
         onNoiseControlModeChanged = {},
         adaptiveStrength = 0,

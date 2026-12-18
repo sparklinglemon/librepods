@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.overlays
 
+import me.kavishdevar.librepods.data.app.visibleModes
+import me.kavishdevar.librepods.data.app.ListeningOption
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -83,7 +85,7 @@ class IslandWindow(
     private var reversed by mutableStateOf(false)
     private var otherDeviceName by mutableStateOf(null as String?)
 
-    private var showOffListeningMode by mutableStateOf(false)
+    private var modes by mutableStateOf(visibleModes(false, true, null))
     private var noiseControlModeValue by mutableIntStateOf(4)
     private var adaptiveStrength by mutableIntStateOf(30)
 
@@ -153,10 +155,8 @@ class IslandWindow(
         this.batteryLevel = batteryPercentage
     }
 
-    fun updateNoiseControl(mode: Int, strength: Int, showOff: Boolean = showOffListeningMode) {
-        this.noiseControlModeValue = mode
-        this.adaptiveStrength = strength
-        this.showOffListeningMode = showOff
+    fun updateModes(modes: List<ListeningOption>) {
+        this.modes = modes
     }
 
     fun changeState(state: IslandState) {
@@ -179,7 +179,7 @@ class IslandWindow(
 
         openApp: () -> Unit = this.openApp,
 
-        showOffListeningMode: Boolean = this.showOffListeningMode,
+        modes: List<ListeningOption> = this.modes,
         noiseControlModeValue: Int = this.noiseControlModeValue,
         onNoiseControlModeChanged: (Int) -> Unit = this.onNoiseControlModeChanged,
         adaptiveStrength: Int = this.adaptiveStrength,
@@ -191,7 +191,7 @@ class IslandWindow(
         if (Looper.myLooper() != Looper.getMainLooper()) {
             Handler(Looper.getMainLooper()).post {
                 show(name, batteryLevel, type, reversed, otherDeviceName, onReverseAction,
-                    openApp, showOffListeningMode, noiseControlModeValue, onNoiseControlModeChanged,
+                    openApp, modes, noiseControlModeValue, onNoiseControlModeChanged,
                     adaptiveStrength, onAdaptiveStrengthChanged, forcedState, keepOpen)
             }
             return
@@ -208,7 +208,7 @@ class IslandWindow(
 
         this.openApp = openApp
 
-        this.showOffListeningMode = showOffListeningMode
+        this.modes = modes
         this.noiseControlModeValue = noiseControlModeValue
         this.adaptiveStrength = adaptiveStrength
 
@@ -318,7 +318,7 @@ class IslandWindow(
                         onClosed = { cleanupAndRemoveView() },
                         resetTimer = { resetTimer() },
 
-                        showOffListeningMode = showOffListeningMode,
+                        modes = modes,
                         noiseControlModeValue = noiseControlModeValue,
                         onNoiseControlModeChanged = this@IslandWindow.onNoiseControlModeChanged,
                         adaptiveStrength = this@IslandWindow.adaptiveStrength,

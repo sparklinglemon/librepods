@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
+import me.kavishdevar.librepods.data.app.visibleModes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -518,7 +520,7 @@ fun DeviceListScreen(
                                                 content = {
                                                     NoiseControlSettings(
                                                         modifier = Modifier.padding(vertical = 8.dp).height(64.dp),
-                                                        showOffListeningMode = deviceState.showOffListeningMode(deviceMetadata.model),
+                                                        modes = deviceState.visibleModes(deviceMetadata.model, LocalAccessibilitySettings.current),
                                                         noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
                                                             CoroutineScope(Dispatchers.IO).launch {

@@ -67,13 +67,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -91,12 +89,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.core.devices.NoiseControlMode
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
+import me.kavishdevar.librepods.data.app.ListeningOption
+import me.kavishdevar.librepods.data.app.visibleModes
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -111,7 +110,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun NoiseControlSettings(
     modifier: Modifier = Modifier,
-    showOffListeningMode: Boolean,
+    modes: List<ListeningOption>,
     noiseControlModeValue: Int,
     onNoiseControlModeChanged: (Int) -> Unit,
     adaptiveStrength: Int = 0,
@@ -122,42 +121,6 @@ fun NoiseControlSettings(
 
     when (design.system) {
         DesignSystem.Material -> {
-            val options = buildList {
-                if (showOffListeningMode) {
-                    add(
-                        Triple(
-                            NoiseControlMode.OFF,
-                            R.string.off,
-                            R.drawable.ic_listening_off
-                        )
-                    )
-                }
-
-                add(
-                    Triple(
-                        NoiseControlMode.TRANSPARENCY,
-                        R.string.transparency,
-                        R.drawable.ic_transparency
-                    )
-                )
-                add(
-                    Triple(
-                        NoiseControlMode.ADAPTIVE,
-                        R.string.adaptive,
-                        R.drawable.ic_adaptive
-                    )
-                )
-                add(
-                    Triple(
-                        NoiseControlMode.NOISE_CANCELLATION,
-                        R.string.noise_cancellation,
-                        R.drawable.ic_noise_cancellation
-                    )
-                )
-            }
-
-            val selectedMode = NoiseControlMode.entries[(noiseControlModeValue - 1).coerceIn(0, NoiseControlMode.entries.lastIndex)]
-
             Column(modifier = modifier) {
                 if (showLabels) {
                     Text(
@@ -173,39 +136,39 @@ fun NoiseControlSettings(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    options.forEachIndexed { index, (mode, labelRes, iconRes) ->
+                    modes.forEachIndexed { index, option ->
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.weight(1f),
                         ) {
                             ToggleButton(
-                                checked = selectedMode == mode,
+                                checked = noiseControlModeValue == option.command,
                                 onCheckedChange = {
                                     if (it) {
-                                        onNoiseControlModeChanged(mode.ordinal + 1)
+                                        onNoiseControlModeChanged(option.command)
                                     }
                                 },
                                 shapes = when (index) {
                                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                 },
                                 colors = ToggleButtonDefaults.colors(containerColor = if (showLabels) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(
-                                    painter = painterResource(iconRes),
-                                    contentDescription = if (showLabels) null else stringResource(labelRes),
+                                    painter = painterResource(option.icon),
+                                    contentDescription = if (showLabels) null else stringResource(option.label),
                                     modifier = Modifier.size(42.dp),
-                                    tint = if (selectedMode == mode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    tint = if (noiseControlModeValue == option.command) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
                             if (showLabels) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = stringResource(labelRes),
+                                    text = stringResource(option.label),
                                     style = MaterialTheme.typography.labelSmall,
                                     textAlign = TextAlign.Center,
                                     maxLines = 2,
@@ -231,40 +194,56 @@ fun NoiseControlSettings(
 
             val currentMode by rememberUpdatedState(noiseControlModeValue)
             val currentStrength by rememberUpdatedState(adaptiveStrength)
-            val currentShowOff by rememberUpdatedState(showOffListeningMode)
+            val currentModes by rememberUpdatedState(modes)
             val currentWidth by rememberUpdatedState(width.value.value)
 
             val offset = remember { Animatable(-1f) }
             var isInitialized by remember { mutableStateOf(false) }
 
-            val offOffset = if (currentShowOff) 1f else 0f
-
-            val targetModeWidth = currentWidth / if (currentMode == 4) (5f + offOffset) else (3f + offOffset)
-            val targetAdaptiveWidth = targetModeWidth * if (currentMode == 4) 3f else 1f
-            val targetOffWidth = if (currentShowOff) targetModeWidth else 0f
+            // Adaptive widens to three slots while active so its strength can be dragged.
+            val adaptiveActive = currentMode == ListeningOption.ADAPTIVE.command && ListeningOption.ADAPTIVE in modes
+            val slots = modes.size + if (adaptiveActive) 2 else 0
+            val targetModeWidth = if (slots == 0) 0f else currentWidth / slots
+            val targetWidthOf = { option: ListeningOption ->
+                when {
+                    option !in modes -> 0f
+                    option == ListeningOption.ADAPTIVE && adaptiveActive -> targetModeWidth * 3f
+                    else -> targetModeWidth
+                }
+            }
+            val startsOf = { widthOf: (ListeningOption) -> Float ->
+                var start = 0f
+                ListeningOption.entries.associateWith { option -> start.also { start += widthOf(option) } }
+            }
 
             val modeWidth by animateFloatAsState(
                 targetValue = targetModeWidth,
                 animationSpec = if (!isInitialized) snap() else spring(),
             )
-            val adaptiveWidth by animateFloatAsState(
-                targetValue = targetAdaptiveWidth,
-                animationSpec = if (!isInitialized) snap() else spring(),
-            )
-            val offWidth by animateFloatAsState(
-                targetValue = targetOffWidth,
-                animationSpec = if (!isInitialized) snap() else spring(),
-            )
+            val widths = ListeningOption.entries.associateWith { option ->
+                animateFloatAsState(
+                    targetValue = targetWidthOf(option),
+                    animationSpec = if (!isInitialized) snap() else spring(),
+                ).value
+            }
+            val starts = startsOf { widths.getValue(it) }
+            val targetStarts = startsOf(targetWidthOf)
+            val targetAdaptiveTravel = targetWidthOf(ListeningOption.ADAPTIVE) - targetModeWidth
+            val offsetFor = { command: Int, strength: Int ->
+                val option = ListeningOption.entries.firstOrNull { it.command == command && it in modes }
+                when (option) {
+                    null -> 0f
+                    ListeningOption.ADAPTIVE -> targetStarts.getValue(option) + strength * targetAdaptiveTravel / 100f
+                    else -> targetStarts.getValue(option)
+                }
+            }
 
             val currentModeWidth by rememberUpdatedState(modeWidth)
-            val currentTransparencyStart by rememberUpdatedState(offWidth)
-            val currentAdaptiveStart by rememberUpdatedState(offWidth + modeWidth)
-            val currentAncStart by rememberUpdatedState(offWidth + modeWidth * if (currentMode == 4) 4f else 2f)
-
-            val targetTransparencyStart by rememberUpdatedState(targetOffWidth)
-            val targetAdaptiveStart by rememberUpdatedState(targetOffWidth + targetModeWidth)
-            val targetAncStart by rememberUpdatedState(targetOffWidth + targetModeWidth * if (currentMode == 4) 4f else 2f)
+            val currentWidths by rememberUpdatedState(widths)
+            val currentStarts by rememberUpdatedState(starts)
             val currentTargetModeWidth by rememberUpdatedState(targetModeWidth)
+            val currentTargetAdaptiveTravel by rememberUpdatedState(targetAdaptiveTravel)
+            val currentOffsetFor by rememberUpdatedState(offsetFor)
 
             val velocityTracker = VelocityTracker()
             val tapProgress = remember { Animatable(0f) }
@@ -275,15 +254,9 @@ fun NoiseControlSettings(
             var isDragging by remember { mutableStateOf(false) }
             val currentIsDragging by rememberUpdatedState(isDragging)
 
-            LaunchedEffect(width.value, noiseControlModeValue, adaptiveStrength, showOffListeningMode) {
+            LaunchedEffect(width.value, noiseControlModeValue, adaptiveStrength, modes) {
                 if (!isDragging && width.value > 0.dp) {
-                    val targetOffset = when (noiseControlModeValue) {
-                        1 -> 0f
-                        3 -> targetTransparencyStart
-                        4 -> targetAdaptiveStart + adaptiveStrength * (targetAncStart - targetAdaptiveStart - currentTargetModeWidth) / 100f
-                        2 -> targetAncStart
-                        else -> 0f
-                    }
+                    val targetOffset = offsetFor(noiseControlModeValue, adaptiveStrength)
                     if (!isInitialized) {
                         offset.snapTo(targetOffset)
                     } else {
@@ -308,21 +281,7 @@ fun NoiseControlSettings(
                         .map { currentOffset ->
                             if (currentWidth == 0f) return@map null
                             val thumbCenter = currentOffset + (currentModeWidth / 2f)
-
-                            if (currentShowOff) {
-                                when {
-                                    thumbCenter < currentTransparencyStart -> 1
-                                    thumbCenter < currentAdaptiveStart -> 3
-                                    thumbCenter < currentAncStart -> 4
-                                    else -> 2
-                                }
-                            } else {
-                                when {
-                                    thumbCenter < currentAdaptiveStart -> 3
-                                    thumbCenter < currentAncStart -> 4
-                                    else -> 2
-                                }
-                            }
+                            (currentModes.lastOrNull { currentStarts.getValue(it) <= thumbCenter } ?: currentModes.firstOrNull())?.command
                         }
                         .distinctUntilChanged()
                         .collect { mode ->
@@ -338,10 +297,10 @@ fun NoiseControlSettings(
                 launch {
                     snapshotFlow { offset.value }
                         .map { currentOffset ->
-                            if (currentMode == 4) {
-                                val maxTravel = currentAncStart - currentAdaptiveStart - currentModeWidth
+                            if (currentMode == ListeningOption.ADAPTIVE.command) {
+                                val maxTravel = currentWidths.getValue(ListeningOption.ADAPTIVE) - currentModeWidth
                                 if (maxTravel <= 0f) 0 else {
-                                    ((currentOffset - currentAdaptiveStart) / maxTravel * 100f)
+                                    ((currentOffset - currentStarts.getValue(ListeningOption.ADAPTIVE)) / maxTravel * 100f)
                                         .roundToInt()
                                         .coerceIn(0, 100)
                                 }
@@ -357,6 +316,15 @@ fun NoiseControlSettings(
                 }
             }
 
+            val shapeOf = { option: ListeningOption ->
+                val leading = if (option == modes.firstOrNull()) 100 else 0
+                val trailing = if (option == modes.lastOrNull()) 100 else 0
+                RoundedCornerShape(
+                    topStartPercent = leading, bottomStartPercent = leading,
+                    topEndPercent = trailing, bottomEndPercent = trailing
+                )
+            }
+
             Box(
                 modifier = modifier
                     .fillMaxWidth()
@@ -364,7 +332,7 @@ fun NoiseControlSettings(
             ) {
                 if (LocalDebugMode.current) {
                     Text(
-                        text = "[$noiseControlModeValue][${targetMode.intValue}][strength = ${targetStrength.intValue}]\nmodeWidth = ${modeWidth}\noffset = ${offset.value}\ntransparencyStart = $currentTransparencyStart adaptiveStart = $currentAdaptiveStart ancStart = $currentAncStart",
+                        text = "[$noiseControlModeValue][${targetMode.intValue}][strength = ${targetStrength.intValue}]\nmodeWidth = ${modeWidth}\noffset = ${offset.value}\nstarts = $starts",
                         color = Color.Red.copy(0.85f),
                         modifier = Modifier.zIndex(999f),
                         fontSize = 12.sp,
@@ -388,191 +356,115 @@ fun NoiseControlSettings(
                                 }
                             }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .pointerInput(Unit) {
-                                    detectTapGestures {
-                                        onNoiseControlModeChanged(1)
-                                    }
-                                }
-                                .width(offWidth.dp)
-                                .background(
-                                    backgroundColor,
-                                    RoundedCornerShape(
-                                        topStartPercent = 100,
-                                        bottomStartPercent = 100
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            this@Row.AnimatedVisibility(
-                                visible = noiseControlModeValue != 1,
-                                enter = fadeIn(),
-                                exit = fadeOut()
-                            ){
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_listening_off),
-                                    contentDescription = stringResource(R.string.off),
-                                    modifier = Modifier.size(36.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(modeWidth.dp)
-                                .background(
-                                    backgroundColor,
-                                    RoundedCornerShape(
-                                        topStartPercent = if (showOffListeningMode) 0 else 100,
-                                        bottomStartPercent = if (showOffListeningMode) 0 else 100
-                                    )
-                                )
-                                .pointerInput(Unit) {
-                                    detectTapGestures {
-                                        onNoiseControlModeChanged(3)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            this@Row.AnimatedVisibility(
-                                visible = noiseControlModeValue != 3,
-                                enter = fadeIn(),
-                                exit = fadeOut()
-                            ) {
-                                Icon(
-                                    bitmap = ImageBitmap.imageResource(R.drawable.ic_transparency),
-                                    contentDescription = null,
+                        ListeningOption.entries.forEach { option ->
+                            if (option == ListeningOption.ADAPTIVE) {
+                                Box(
                                     modifier = Modifier
-                                        .size(36.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(adaptiveWidth.dp)
-                                .pointerInput(Unit) {
-                                    detectTapGestures { tapOffset ->
-                                        if (currentMode != 4) {
-                                            onNoiseControlModeChanged(4)
-                                        } else {
-                                            val tapXInDp =
-                                                with(density) { tapOffset.x.toDp().value }
-
-                                            val maxTravel =
-                                                targetAncStart - targetAdaptiveStart - currentTargetModeWidth
-
-                                            if (maxTravel > 0f) {
-                                                val thumbLeftEdge =
-                                                    tapXInDp - (currentTargetModeWidth / 2f)
-
-                                                val newStrength =
-                                                    ((thumbLeftEdge / maxTravel) * 100f)
-                                                        .roundToInt()
-                                                        .coerceIn(0, 100)
-
-                                                onAdaptiveStrengthChanged(newStrength)
+                                        .fillMaxHeight()
+                                        .width(widths.getValue(option).dp)
+                                        .pointerInput(Unit) {
+                                            detectTapGestures { tapOffset ->
+                                                if (currentMode != option.command) {
+                                                    onNoiseControlModeChanged(option.command)
+                                                } else if (currentTargetAdaptiveTravel > 0f) {
+                                                    val tapXInDp = with(density) { tapOffset.x.toDp().value }
+                                                    val thumbLeftEdge = tapXInDp - (currentTargetModeWidth / 2f)
+                                                    onAdaptiveStrengthChanged(
+                                                        ((thumbLeftEdge / currentTargetAdaptiveTravel) * 100f)
+                                                            .roundToInt()
+                                                            .coerceIn(0, 100)
+                                                    )
+                                                }
                                             }
+                                        }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(backgroundColor, shapeOf(option))
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .background(
+                                                if (noiseControlModeValue == option.command) MaterialTheme.colorScheme.surfaceBright else Color.Transparent,
+                                                RoundedCornerShape(percent = 100)
+                                            )
+                                            .zIndex(999f),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AnimatedVisibility(
+                                            visible = noiseControlModeValue == option.command,
+                                            enter = fadeIn(),
+                                            exit = fadeOut(),
+                                            modifier = Modifier.padding(start = 16.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = LocalIcons.current.CircleDotted,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.weight(1f))
+
+                                        AnimatedVisibility(
+                                            visible = noiseControlModeValue != option.command,
+                                            enter = fadeIn(),
+                                            exit = fadeOut(),
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(option.icon),
+                                                contentDescription = if (showLabels) null else stringResource(option.label),
+                                                modifier = Modifier.size(36.dp),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.weight(1f))
+
+                                        AnimatedVisibility(
+                                            visible = noiseControlModeValue == option.command,
+                                            enter = fadeIn(),
+                                            exit = fadeOut(),
+                                            modifier = Modifier.padding(end = 16.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = LocalIcons.current.Circle,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
                                         }
                                     }
                                 }
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(backgroundColor)
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .background(
-                                        if (noiseControlModeValue == 4) MaterialTheme.colorScheme.surfaceBright else Color.Transparent,
-                                        RoundedCornerShape(percent = 100)
-                                    )
-
-                                    .zIndex(999f),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AnimatedVisibility(
-                                    visible = noiseControlModeValue == 4,
-                                    enter = fadeIn(),
-                                    exit = fadeOut(),
-                                    modifier = Modifier.padding(start = 16.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = LocalIcons.current.CircleDotted,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.weight(1f))
-
-                                AnimatedVisibility(
-                                    visible = noiseControlModeValue != 4,
-                                    enter = fadeIn(),
-                                    exit = fadeOut(),
-                                ) {
-                                    Icon(
-                                        bitmap = ImageBitmap.imageResource(R.drawable.ic_adaptive),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(36.dp),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.weight(1f))
-
-                                AnimatedVisibility(
-                                    visible = noiseControlModeValue == 4,
-                                    enter = fadeIn(),
-                                    exit = fadeOut(),
-                                    modifier = Modifier.padding(end = 16.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = LocalIcons.current.Circle,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(modeWidth.dp)
-                                .background(
-                                    backgroundColor,
-                                    RoundedCornerShape(topEndPercent = 100, bottomEndPercent = 100)
-                                )
-                                .pointerInput(Unit) {
-                                    detectTapGestures {
-                                        onNoiseControlModeChanged(2)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            this@Row.AnimatedVisibility(
-                                visible = noiseControlModeValue != 2,
-                                enter = fadeIn(),
-                                exit = fadeOut()
-                            ) {
-                                Icon(
-                                    bitmap = ImageBitmap.imageResource(R.drawable.ic_noise_cancellation),
-                                    contentDescription = null,
+                            } else {
+                                Box(
                                     modifier = Modifier
-                                        .size(36.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
+                                        .fillMaxHeight()
+                                        .width(widths.getValue(option).dp)
+                                        .background(backgroundColor, shapeOf(option))
+                                        .pointerInput(Unit) {
+                                            detectTapGestures {
+                                                onNoiseControlModeChanged(option.command)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    this@Row.AnimatedVisibility(
+                                        visible = noiseControlModeValue != option.command,
+                                        enter = fadeIn(),
+                                        exit = fadeOut()
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(option.icon),
+                                            contentDescription = if (showLabels) null else stringResource(option.label),
+                                            modifier = Modifier.size(36.dp),
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -581,46 +473,20 @@ fun NoiseControlSettings(
                         Row (
                             modifier = Modifier
                                 .background(
-                                    @Suppress("KotlinConstantConditions")
-                                    if (showLabels) if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
                                 ), // else backdrop doesn't work
                         ) {
-                            if (showOffListeningMode) {
+                            ListeningOption.entries.forEach { option ->
                                 Text(
-                                    text = stringResource(R.string.off),
+                                    text = stringResource(option.label),
                                     style = MaterialTheme.typography.labelSmall,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.width(offWidth.dp),
-                                    maxLines = 1,
+                                    modifier = Modifier.width(widths.getValue(option).dp),
+                                    minLines = if (option == ListeningOption.CANCELLATION) 2 else 1,
+                                    maxLines = if (option == ListeningOption.CANCELLATION) 2 else 1,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            Text(
-                                text = stringResource(R.string.transparency),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.width(modeWidth.dp),
-                                maxLines = 1,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.adaptive),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.width(adaptiveWidth.dp),
-                                maxLines = 1,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.noise_cancellation),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.width(modeWidth.dp),
-                                minLines = 2,
-                                maxLines = 2,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
                         }
                     }
                 }
@@ -646,13 +512,7 @@ fun NoiseControlSettings(
                                 onDragEnd = {
                                     isDragging = false
 
-                                    val finalTarget = when (currentMode) {
-                                        1 -> 0f
-                                        3 -> targetTransparencyStart
-                                        4 -> targetAdaptiveStart + currentStrength * (targetAncStart - targetAdaptiveStart - currentTargetModeWidth) / 100f
-                                        2 -> targetAncStart
-                                        else -> 0f
-                                    }
+                                    val finalTarget = currentOffsetFor(currentMode, currentStrength)
 
                                     animationCoroutineScope.launch {
                                         stretch.animateTo(
@@ -725,15 +585,10 @@ fun NoiseControlSettings(
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(noiseControlModeValue) { mode ->
-                        val icon = when (mode) {
-                            1 -> R.drawable.ic_listening_off
-                            2 -> R.drawable.ic_noise_cancellation
-                            3 -> R.drawable.ic_transparency
-                            else -> R.drawable.ic_adaptive
-                        }
+                        val option = ListeningOption.entries.firstOrNull { it.command == mode } ?: ListeningOption.ADAPTIVE
                         Icon(
-                            painter = painterResource(icon),
-                            contentDescription = if (mode == 1) stringResource(R.string.off) else null,
+                            painter = painterResource(option.icon),
+                            contentDescription = stringResource(option.label),
                             modifier = Modifier
                                 .size(36.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -774,7 +629,7 @@ fun NoiseControlSettingsPreview() {
                 ){
                     NoiseControlSettings(
                         modifier = Modifier.height(120.dp),
-                        showOffListeningMode = showOffListeningMode.value,
+                        modes = visibleModes(showOffListeningMode.value, true, null),
                         noiseControlModeValue = mode.intValue,
                         onNoiseControlModeChanged = { mode.intValue = it },
                         adaptiveStrength = strength.intValue,

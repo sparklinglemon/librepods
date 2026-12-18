@@ -350,7 +350,7 @@ fun AppleSettingsScreen(
                         ) { setControlCommandInt(ControlCommandIdentifier.LISTENING_MODE, it) }
                     } else NoiseControlSettings(
                         modifier = Modifier.height(100.dp),
-                        showOffListeningMode = state.showOffListeningMode(metadata.model),
+                        modes = state.visibleModes(metadata.model, uiState.appSettings.accessibilitySettings),
                         noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
                         onNoiseControlModeChanged = {
                             setControlCommandInt(

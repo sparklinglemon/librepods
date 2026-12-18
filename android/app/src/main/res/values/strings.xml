@@ -485,4 +485,8 @@
     <string name="lp_modes_to_cycle">Modes to cycle</string>
     <string name="lp_modes_to_cycle_note">Applies to both earbuds. Choose at least two.</string>
     <string name="lp_mute">Mute</string>
+    <string name="lp_status_widget_label">AirPods battery</string>
+    <string name="lp_status_widget_description">Battery rings for each earbud and the case.</string>
+    <string name="lp_not_connected">Not connected</string>
+    <string name="lp_battery_level">%1$s %2$d%%</string>
 </resources>

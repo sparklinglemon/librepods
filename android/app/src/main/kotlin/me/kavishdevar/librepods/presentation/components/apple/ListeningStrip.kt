@@ -10,17 +10,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.*
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.design.select
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun ListeningStrip(
@@ -31,12 +32,21 @@ fun ListeningStrip(
     val settings = LocalAccessibilitySettings.current
     val haptic = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
-    val selected = modes.indexOfFirst { it.command == active }
+    // Moves on tap instead of waiting for the AirPods to confirm, and returns if they never do.
+    var shown by remember(active) { mutableStateOf(active) }
+    val confirmed by rememberUpdatedState(active)
+    LaunchedEffect(shown) {
+        if (shown != confirmed) {
+            delay(2.seconds)
+            shown = confirmed
+        }
+    }
+    val selected = modes.indexOfFirst { it.command == shown }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (showHeading) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.listening_mode), Modifier.weight(1f), color = colors.primary, style = MaterialTheme.typography.titleSmall)
-                ListeningOption.entries.find { it.command == active }?.let {
+                ListeningOption.entries.find { it.command == shown }?.let {
                     Text(stringResource(it.label), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -51,11 +61,15 @@ fun ListeningStrip(
             }
             Row(Modifier.fillMaxWidth().selectableGroup()) {
                 modes.forEach { mode ->
-                    val checked = active == mode.command
+                    val checked = shown == mode.command
                     Box(
-                        Modifier.weight(1f).height(48.dp).clip(shape).selectable(checked, role = Role.RadioButton) {
+                        // The sliding indicator is the press feedback, so a ripple would draw a second highlight.
+                        Modifier.weight(1f).height(48.dp).selectable(
+                            checked, interactionSource = null, indication = null, role = Role.RadioButton
+                        ) {
                             if (!checked) {
                                 haptic.select()
+                                shown = mode.command
                                 onSelect(mode.command)
                             }
                         }, contentAlignment = Alignment.Center

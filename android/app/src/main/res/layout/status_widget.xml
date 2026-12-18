@@ -1,0 +1,92 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/status_widget_background"
+    android:clipToOutline="true"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingHorizontal="6dp">
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ProgressBar
+            android:id="@+id/status_widget_left_ring"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center"
+            android:indeterminate="false"
+            android:max="100"
+            android:progress="84"
+            android:progressDrawable="@drawable/status_widget_ring"
+            android:progressTint="@color/status_widget_ring" />
+
+        <ImageView
+            android:id="@+id/status_widget_left_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/airpods_pro_left_notification"
+            android:tint="@color/status_widget_on_surface" />
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ProgressBar
+            android:id="@+id/status_widget_right_ring"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center"
+            android:indeterminate="false"
+            android:max="100"
+            android:progress="82"
+            android:progressDrawable="@drawable/status_widget_ring"
+            android:progressTint="@color/status_widget_ring" />
+
+        <ImageView
+            android:id="@+id/status_widget_right_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/airpods_pro_right_notification"
+            android:tint="@color/status_widget_on_surface" />
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ProgressBar
+            android:id="@+id/status_widget_case_ring"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center"
+            android:indeterminate="false"
+            android:max="100"
+            android:progress="60"
+            android:progressDrawable="@drawable/status_widget_ring"
+            android:progressTint="@color/status_widget_ring" />
+
+        <ImageView
+            android:id="@+id/status_widget_case_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/airpods_pro_case_notification"
+            android:tint="@color/status_widget_on_surface" />
+    </FrameLayout>
+</LinearLayout>
