@@ -70,7 +70,10 @@ class AppleDevice(
     override val connectionNumber = _connectionNumber.asStateFlow()
 
     fun loadInitialState(state: AppleState, settings: AppleSettings, metadata: AppleMetadata) {
-        _state.value = state
+        // A live key response can arrive while the service reads the cached state.
+        _state.update { current ->
+            if (current.magicKeys.isEmpty()) state else state.copy(magicKeys = current.magicKeys)
+        }
         _settings.value = settings
         _metadata.value = metadata
     }

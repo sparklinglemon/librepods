@@ -81,8 +81,6 @@ import me.kavishdevar.librepods.presentation.components.apple.ChargeGauge
 import me.kavishdevar.librepods.presentation.components.apple.pairedReading
 import me.kavishdevar.librepods.presentation.components.apple.reading
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
-import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
-import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -101,9 +99,7 @@ fun ProximityCardContent(
     @RawRes videoResId: Int = coreR.raw.airpods_pro_2_prox_loop,
 
     cardState: ProximityCardState,
-    onConnect: () -> Unit,
     onClosed: () -> Unit,
-    airPodsConnected: Boolean = false
 ) {
     val reduceMotion = LocalAccessibilitySettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val visibilityState = remember {
@@ -269,21 +265,6 @@ fun ProximityCardContent(
                         }
                     }
 
-                    AnimatedVisibility(settings.showConnectButton && !airPodsConnected) {
-                        StyledButton(
-                            onClick = onConnect,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            materialButtonStyle = MaterialButtonStyle.Outlined
-                        ) {
-                            Text(
-                                text = stringResource(R.string.connect),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = textColor
-                            )
-                        }
-                    }
                 }
             }
         }

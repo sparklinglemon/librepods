@@ -43,8 +43,7 @@ class BLEManager(
 
     private val getDevices: () -> Map<MacAddress, Device<*, *, *>>,
 
-    private var irkMap: Map<MacAddress, ByteArray>,
-    private var encKeyMap: Map<MacAddress, ByteArray>,
+    private val onBudsSeen: (AppleDevice, Boolean) -> Unit,
 ) {
     companion object {
         private const val TAG = "BLEManager"
@@ -172,13 +171,16 @@ class BLEManager(
         }
     }
 
-    fun updateIrkMap(irkMap: Map<MacAddress, ByteArray>) {
-        this.irkMap = irkMap
-        rejectedRandomMac.clear()
-    }
+    private val irkMap = mutableMapOf<MacAddress, ByteArray>()
+    private val encKeyMap = mutableMapOf<MacAddress, ByteArray>()
 
-    fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
-        this.encKeyMap = encKeyMap
+    // Run on the scan callback thread, including when keys arrive after the first scan.
+    fun updateKeys(address: MacAddress, irk: ByteArray?, encKey: ByteArray?) {
+        if (irk != null && !irk.contentEquals(irkMap[address])) {
+            irkMap[address] = irk
+            rpasByPublicMac.remove(address)
+        }
+        if (encKey != null) encKeyMap[address] = encKey
         rejectedRandomMac.clear()
     }
 
@@ -294,7 +296,9 @@ class BLEManager(
             }
         }
 
-        val caseCanBeOpen = (!isLeftInEar || !isRightInEar) && batteries.any { it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING }
+        val caseCanBeOpen = thisInCase || batteries.any {
+            it.component != BatteryComponent.CASE && it.status == BatteryStatus.CHARGING
+        }
         val lidOpen = ((lid shr 3) and 0x01) == 0 && caseCanBeOpen
 
         val device = (getDevices()[publicMac] as? AppleDevice)
@@ -371,16 +375,17 @@ class BLEManager(
                         componentState = setOf(
                             DeviceComponentState(
                                 component = DeviceComponent.LEFT,
-                                status = if (isLeftInEar) ComponentStatus.IN_EAR else if (leftCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
+                                status = if (isLeftInEar) ComponentStatus.IN_EAR else if (leftCharging || (primaryLeft && thisInCase)) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
                             ),
                             DeviceComponentState(
                                 component = DeviceComponent.RIGHT,
-                                status = if (isRightInEar) ComponentStatus.IN_EAR else if (rightCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
+                                status = if (isRightInEar) ComponentStatus.IN_EAR else if (rightCharging || (!primaryLeft && thisInCase)) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
                             )
                         )
                     )
                 }
             }
+            onBudsSeen(device, caseCanBeOpen)
         } else {
             Log.w(
                 TAG,

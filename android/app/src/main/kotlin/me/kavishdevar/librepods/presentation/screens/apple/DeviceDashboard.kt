@@ -60,7 +60,7 @@ internal fun DeviceDashboard(
                 settings = ui.appSettings.proximityCardSettings.copy(showCloseButton = true),
                 primaryImageRes = spec.primaryImageRes, caseImageRes = spec.caseImageRes,
                 videoResId = spec.videoResId, cardState = ProximityCardState.VISIBLE,
-                onConnect = {}, onClosed = { preview = false }, airPodsConnected = true
+                onClosed = { preview = false }
             )
         }
     }

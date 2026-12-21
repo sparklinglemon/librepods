@@ -324,6 +324,9 @@
     <string name="bluetooth">Bluetooth</string>
     <string name="permission_description_bluetooth">Required to communicate with AirPods.</string>
     <string name="optional_permissions">Optional Permissions</string>
+    <string name="nearby_airpods">Nearby AirPods</string>
+    <string name="nearby_device_title">%1$s nearby</string>
+    <string name="nearby_device_connect">Tap to connect</string>
     <string name="notifications">Notifications</string>
     <string name="permission_description_notification">Show battery status, alerts for high heart rate (on supported models), and more.</string>
     <string name="permission_description_phone">Respond to phone calls with head gestures.</string>
@@ -434,7 +437,7 @@
     <string name="hide_prox_card">Hide card</string>
     <string name="use_video_loop">Play a looping video</string>
     <string name="proximity_card">Proximity card</string>
-    <string name="proximity_card_description">Show a popup when you open the charging case near your phone.</string>
+    <string name="proximity_card_description">Show a popup when you open the case while your AirPods are connected.</string>
     <string name="show_connect_button">Show connect button</string>
     <string name="overlay_settings">Overlays</string>
     <string name="island_popup">Island popup</string>
@@ -451,7 +454,7 @@
     <string name="prox_idle_label">Connected to other device but idle</string>
     <string name="prox_music_label">Connected to another device playing media</string>
     <string name="prox_connect_settings">Configure automatic connections</string>
-    <string name="require_both_buds_in_case">Require both AirPods in case to show</string>
+    <string name="require_both_buds_in_case">Require both AirPods for the case-opening popup</string>
     <string name="show_close_button">Show close button</string>
     <string name="angular_velocity">Angular velocity</string>
     <string name="test_head_gestures">Test Head Gestures</string>

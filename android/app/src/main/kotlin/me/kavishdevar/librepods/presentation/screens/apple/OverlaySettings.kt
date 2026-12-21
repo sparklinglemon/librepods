@@ -58,10 +58,10 @@ fun OverlaySettingsRoute(
             }
         },
         proxCardEnabled = uiState.settings.showBottomSheetPopup,
-        onProxCardEnabledChanged = {
+        onProxCardEnabledChanged = { enabled ->
             viewModel.updateSettings {
                 it.copy(
-                    showBottomSheetPopup = it.showBottomSheetPopup
+                    showBottomSheetPopup = enabled
                 )
             }
         }

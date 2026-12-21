@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -191,9 +192,11 @@ fun Main() {
 
     val releaseNotesShown = lastVersionShown == currentVersion
 
-    val devicesState = remember(librepodsService.value) {
-        librepodsService.value?.devices ?: MutableStateFlow(emptyMap())
-    }.collectAsState()
+    // Start with the bound service's current snapshot before launch navigation runs.
+    val devicesState = key(librepodsService.value) {
+        val devices = remember { librepodsService.value?.devices ?: MutableStateFlow(emptyMap()) }
+        devices.collectAsState()
+    }
 
     DisposableEffect(onboardingComplete) {
         if (!onboardingComplete) {
@@ -263,6 +266,7 @@ fun Main() {
             }
             bindService()
         },
+        serviceReady = librepodsService.value != null,
         devicesState = devicesState
     )
 }

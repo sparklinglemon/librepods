@@ -173,18 +173,6 @@ fun ProximityCardCustomizeScreen(
                 )
 
                 StyledToggle(
-                    label = stringResource(R.string.show_connect_button),
-                    checked = proximityCardSettings.showConnectButton,
-                    onCheckedChange = {
-                        updateProximityCardSettings(
-                            proximityCardSettings.copy(
-                                showConnectButton = it
-                            )
-                        )
-                    }
-                )
-
-                StyledToggle(
                     label = stringResource(R.string.use_video_loop),
                     checked = proximityCardSettings.useVideo,
                     onCheckedChange = {

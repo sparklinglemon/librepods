@@ -3,9 +3,14 @@ package me.kavishdevar.librepods.presentation.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation3.runtime.NavBackStack
 import kotlinx.serialization.serializer
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
@@ -26,10 +31,9 @@ fun NavigationRoot(
     updatesShown: () -> Unit = {},
     showOnboarding: Boolean = false,
     onboardingComplete: () -> Unit = {},
+    serviceReady: Boolean,
     devicesState: State<Map<MacAddress, Device<*, *, *>>>
 ) {
-    val devices by devicesState
-
     val backStack = rememberScreenNavBackStack(
         when {
             showOnboarding -> Screen.Onboarding
@@ -38,18 +42,24 @@ fun NavigationRoot(
         }
     )
 
-    val connectedDevice = devices.values.firstOrNull { it.connectionState.collectAsState().value == ConnectionState.CONNECTED }
+    // Preserve Back across recreation, but check again when reopening the app.
+    var pendingDeviceOpen by rememberSaveable { mutableStateOf(true) }
+    var startedBefore by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (startedBefore) pendingDeviceOpen = true
+        startedBefore = true
+    }
 
-    LaunchedEffect(connectedDevice) {
-        if (connectedDevice != null && !showReleaseNotes) {
-            val targetScreen = when (connectedDevice) {
-                is AppleDevice -> Screen.AppleScreen(connectedDevice.macAddress)
-            }
+    // The service loads bonded devices before binding. Ignore the temporary empty map.
+    LaunchedEffect(serviceReady, pendingDeviceOpen) {
+        if (!serviceReady || !pendingDeviceOpen) return@LaunchedEffect
+        pendingDeviceOpen = false
+        if (backStack.singleOrNull() != Screen.DeviceList) return@LaunchedEffect
 
-            if (targetScreen !in backStack) {
-                backStack.add(targetScreen)
-            }
-        }
+        val connectedDevice = devicesState.value.values.firstOrNull {
+            it is AppleDevice && it.connectionState.value == ConnectionState.CONNECTED
+        } ?: return@LaunchedEffect
+        backStack.add(Screen.AppleScreen(connectedDevice.macAddress))
     }
 
     AppNavGraph(

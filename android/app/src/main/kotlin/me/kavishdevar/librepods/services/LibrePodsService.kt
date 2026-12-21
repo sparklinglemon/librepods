@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.ext.SdkExtensions
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -47,6 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -90,6 +93,7 @@ import kotlin.time.Duration
 import kotlin.time.toJavaInstant
 
 private const val TAG = "LibrePodsService"
+private const val NEARBY_CHANNEL = "nearby_airpods"
 
 @SuppressLint("MissingPermission")
 class LibrePodsService: Service() {
@@ -104,8 +108,8 @@ class LibrePodsService: Service() {
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    val irkMap = mutableMapOf<MacAddress, ByteArray>()
-    val encKeyMap = mutableMapOf<MacAddress, ByteArray>()
+    private val proximityPrompts = mutableMapOf<MacAddress, ProximityPrompt>()
+    private var cardTimeout: Job? = null
 
     private val eldDecoder = EldDecoder()
 
@@ -134,9 +138,7 @@ class LibrePodsService: Service() {
             scope = serviceCoroutineScope,
 
             getDevices = { devices.value },
-
-            irkMap = irkMap,
-            encKeyMap = encKeyMap
+            onBudsSeen = ::onBudsSeen
         )
     }
 
@@ -309,9 +311,14 @@ class LibrePodsService: Service() {
             when (intent.action) {
                 LibrePodsIntents.ACTION_REFRESH_WIDGETS -> updateStatusWidget()
                 LibrePodsIntents.ACTION_CONNECT -> {
-                    val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { MacAddress(it) }
-                    val device = devices.value[macAddress]
-                    device?.connect()
+                    val target = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)
+                    val device = devices.value.values.firstOrNull { it.macAddress.value == target }
+                    if (device != null) {
+                        cancelNearbyNotification(device.macAddress)
+                        serviceCoroutineScope.launch {
+                            if (device.connectionState.value == ConnectionState.AVAILABLE) device.connect()
+                        }
+                    }
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
                     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
@@ -352,6 +359,8 @@ class LibrePodsService: Service() {
         registeredTelephonyManager = null
         MediaController.release()
         bleManager.stop()
+        proximityPrompts.keys.forEach(::cancelNearbyNotification)
+        if (proximityCardWindow.owner != null) proximityCardWindow.close()
         serviceCoroutineScope.cancel("Service stopped")
         super.onDestroy()
     }
@@ -434,14 +443,6 @@ class LibrePodsService: Service() {
             if (devices.value.containsKey(MacAddress(bluetoothDevice.address))) return@forEach
             val device = createDevice(bluetoothDevice)
             if (device != null) {
-                val notificationManager = getSystemService(NotificationManager::class.java)
-                val channel = NotificationChannel(
-                    "device_${device.macAddress}",
-                    "Device ${device.metadata.value.name}",
-                    NotificationManager.IMPORTANCE_LOW
-                )
-                notificationManager.createNotificationChannel(channel)
-
                 _devices.update { it + (device.macAddress to device) }
             }
         }
@@ -530,27 +531,23 @@ class LibrePodsService: Service() {
             else -> null
         }
 
+        // Devices first paired while the service is running also need their status channel.
+        if (device != null) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(
+                    "device_${device.macAddress}", "Device ${device.metadata.value.name}",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
+        }
+
         when (device) {
             is AppleDevice -> CoroutineScope(Dispatchers.IO).launch {
                 Log.i(TAG, "Loading device ${device.macAddress.toRedactedString()} from db")
 
-                appleRepository.load(device.macAddress)?.let { entity ->
+                val saved = appleRepository.load(device.macAddress)
+                saved?.let { entity ->
                     val cache = entity.cache
-
-                    // load irk at the earliest so we can start parsing
-                    val irk = entity.cache.magicKeys[MagicKeyType.IRK]
-                    if (irk != null) {
-                        irkMap[device.macAddress] = irk
-                        bleManager.updateIrkMap(irkMap)
-                        Log.d(TAG, "Loaded IRK for device ${device.macAddress.toRedactedString()}")
-                    }
-
-                    val encKey = entity.cache.magicKeys[MagicKeyType.ENC_KEY]
-                    if (encKey != null) {
-                        encKeyMap[device.macAddress] = encKey
-                        bleManager.updateEncKeyMap(encKeyMap)
-                        Log.d(TAG, "Loaded ENC_KEY for device ${device.macAddress.toRedactedString()}")
-                    }
 
                     Log.i(
                         TAG,
@@ -578,7 +575,7 @@ class LibrePodsService: Service() {
                     )
                 }
 
-                observeAppleState(device)
+                observeAppleState(device, saved?.cache?.magicKeys.orEmpty())
                 observeAppleSettings(device)
                 observeAppleMetadata(device)
                 observeAppleMicrophoneFrames(device)
@@ -596,8 +593,16 @@ class LibrePodsService: Service() {
             device.connectionState.collect { state ->
                 if (state == ConnectionState.CONNECTED && previousConnectionState != state) {
                     DeviceRecency.connected(this@LibrePodsService, device.macAddress)
+                    updateDeviceNotification(device)
                 }
-                if (proximityCardWindow.isVisible) proximityCardWindow.updateConnectionState(state == ConnectionState.CONNECTED)
+                withContext(Dispatchers.Main) {
+                    if (device.connectionState.value != ConnectionState.AVAILABLE) {
+                        cancelNearbyNotification(device.macAddress)
+                    }
+                    if (state != ConnectionState.CONNECTED && proximityCardWindow.owner == device.macAddress) {
+                        proximityCardWindow.close()
+                    }
+                }
 
                 if (previousConnectionState == ConnectionState.DISCONNECTED && state == ConnectionState.AVAILABLE) {
                     when (device) {
@@ -619,6 +624,89 @@ class LibrePodsService: Service() {
                 previousConnectionState = state
             }
         }
+    }
+
+    // Called on the main thread after a paired device's advertisement is processed.
+    private fun onBudsSeen(device: AppleDevice, inCase: Boolean) {
+        val address = device.macAddress
+        val state = device.state.value
+        val settings = appDataRepository.settings.value.proximityCardSettings
+        val connection = device.connectionState.value
+        val autoConnecting = device.settings.value.alwaysConnectWhenAccessoryDisconnected &&
+            state.state == AccessoryState.Disconnected
+        fun docked(part: DeviceComponent, battery: BatteryComponent) =
+            state.componentState.any { it.component == part && it.status == ComponentStatus.IN_CASE } ||
+                state.battery.any { it.component == battery &&
+                    (it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING) }
+
+        val action = proximityPrompts.getOrPut(address) { ProximityPrompt() }.sighting(
+            now = SystemClock.elapsedRealtime(),
+            lidOpen = state.caseLidOpen,
+            inCase = inCase,
+            canConnect = connection == ConnectionState.AVAILABLE && !autoConnecting &&
+                System.currentTimeMillis() - state.lastDisconnected > 5_000,
+            connected = connection == ConnectionState.CONNECTED,
+            notificationsAllowed = {
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            },
+            cardAllowed = {
+                device.settings.value.showBottomSheetPopup && !proximityCardWindow.isVisible &&
+                    getSystemService(PowerManager::class.java).isInteractive &&
+                    (proximityCardWindow.usingAccessibilityService || Settings.canDrawOverlays(this)) &&
+                    (!settings.requireBothBudsInCase ||
+                        (docked(DeviceComponent.LEFT, BatteryComponent.LEFT) &&
+                            docked(DeviceComponent.RIGHT, BatteryComponent.RIGHT)))
+            }
+        )
+        when (action) {
+            ProximityPrompt.Action.NONE -> return
+            ProximityPrompt.Action.NOTIFY -> return showNearbyNotification(device)
+            ProximityPrompt.Action.CLOSE -> {
+                cancelNearbyNotification(address)
+                if (proximityCardWindow.owner == address) proximityCardWindow.close()
+                return
+            }
+            ProximityPrompt.Action.SHOW_CARD -> Unit
+        }
+
+        proximityCardWindow.show(
+            owner = address,
+            name = device.metadata.value.name,
+            batteries = state.battery,
+            spec = AirPodsSpecs.getSpec(device.metadata.value.model),
+        )
+        cardTimeout?.cancel()
+        cardTimeout = serviceCoroutineScope.launch(Dispatchers.Main) {
+            delay(15_000)
+            if (proximityCardWindow.owner == address) proximityCardWindow.close()
+        }
+    }
+
+    private fun cancelNearbyNotification(address: MacAddress) {
+        getSystemService(NotificationManager::class.java).cancel(address.value, 0)
+    }
+
+    private fun showNearbyNotification(device: AppleDevice) {
+        val address = device.macAddress
+        val intent = Intent(this, LibrePodsService::class.java).apply {
+            action = LibrePodsIntents.ACTION_CONNECT
+            identifier = address.value
+            putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, address.value)
+        }
+        val connect = PendingIntent.getService(
+            this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, NEARBY_CHANNEL)
+            .setSmallIcon(R.drawable.ic_airpods)
+            .setContentTitle(getString(R.string.nearby_device_title, device.metadata.value.name))
+            .setContentText(getString(R.string.nearby_device_connect))
+            .setContentIntent(connect)
+            .addAction(R.drawable.ic_power, getString(R.string.connect), connect)
+            .setAutoCancel(true)
+            .setTimeoutAfter(30_000L)
+            .setOnlyAlertOnce(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(address.value, 0, notification)
     }
 
     private fun updateBleScan() {
@@ -657,11 +745,22 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun observeAppleState(device: AppleDevice) {
+    private fun observeAppleState(device: AppleDevice, cachedKeys: Map<MagicKeyType, ByteArray>) {
         serviceCoroutineScope.launch {
             var previousState = device.state.value
 
+            var registeredKeys: Map<MagicKeyType, ByteArray> = emptyMap()
             device.state.collect { state ->
+                if (state.magicKeys.isNotEmpty() && state.magicKeys != registeredKeys) {
+                    val keys = state.magicKeys
+                    withContext(Dispatchers.Main) {
+                        bleManager.updateKeys(device.macAddress, keys[MagicKeyType.IRK], keys[MagicKeyType.ENC_KEY])
+                    }
+                    if (registeredKeys.isNotEmpty() || keys != cachedKeys) {
+                        appleRepository.saveCacheFromState(device.macAddress, state)
+                    }
+                    registeredKeys = keys
+                }
                 val deviceSettings = device.settings.value
 
                 if (state.aacpPackets != previousState.aacpPackets) {
@@ -686,41 +785,6 @@ class LibrePodsService: Service() {
                     }
                 }
 
-                if (state.caseLidOpen != previousState.caseLidOpen) {
-                    if (state.caseLidOpen) {
-                        if (appDataRepository.settings.value.proximityCardSettings.requireBothBudsInCase) {
-                            val leftInCase = state.componentState.find { it.component == DeviceComponent.LEFT }?.status == ComponentStatus.IN_CASE ||
-                                state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.CHARGING ||
-                                state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.OPTIMIZED_CHARGING
-
-                            val rightInCase = state.componentState.find { it.component == DeviceComponent.RIGHT }?.status == ComponentStatus.IN_CASE ||
-                                state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.CHARGING ||
-                                state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.OPTIMIZED_CHARGING
-
-                            if (state.componentState.all { it.status == ComponentStatus.IN_CASE } || (leftInCase && rightInCase)) {
-                                proximityCardWindow.show(
-                                    name = device.metadata.value.name,
-                                    batteries = state.battery,
-                                    spec = AirPodsSpecs.getSpec(device.metadata.value.model),
-                                    onConnect = {
-                                        device.connect()
-                                    },
-                                    airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
-                                )
-                            } else proximityCardWindow.close()
-                        } else {
-                            proximityCardWindow.show(
-                                name = device.metadata.value.name,
-                                batteries = state.battery,
-                                spec = AirPodsSpecs.getSpec(device.metadata.value.model),
-                                onConnect = {
-                                    device.connect()
-                                },
-                                airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
-                            )
-                        }
-                    } else proximityCardWindow.close()
-                }
                 if (state.capabilities != previousState.capabilities) {
                     Log.i(
                         TAG,
@@ -762,7 +826,11 @@ class LibrePodsService: Service() {
                     }
 
                     DeviceRecency.rememberCharge(this@LibrePodsService, device.macAddress, state.battery)
-                    if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
+                    withContext(Dispatchers.Main) {
+                        if (proximityCardWindow.owner == device.macAddress) {
+                            proximityCardWindow.updateBatteries(state.battery)
+                        }
+                    }
 
                     updateDeviceNotification(device = device)
 
@@ -1096,69 +1164,40 @@ class LibrePodsService: Service() {
 
         val notificationId = device.macAddress.toNotificationId()
 
-        if (device.connectionState.value == ConnectionState.CONNECTED || device.connectionState.value == ConnectionState.AVAILABLE) {
-            when (device) {
-                is AppleDevice -> {
-                    Log.d(
-                        TAG,
-                        "Updating notification for Apple device ${device.macAddress.toRedactedString()}"
-                    )
-
-                    val updatedNotificationBuilder =
-                        NotificationCompat.Builder(this, "device_${device.macAddress}")
-                            .setSmallIcon(R.drawable.ic_airpods)
-                            .setContentTitle(device.metadata.value.name)
-                            .setContentText(device.state.value.battery.joinToString(" ") { "${it.component.name[0]}: ${it.level}%" })
-                            .setContentIntent(pendingIntent)
-                            .setCategory(Notification.CATEGORY_STATUS)
-                            .setPriority(NotificationCompat.PRIORITY_LOW)
-                            .setOngoing(true)
-                    if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        val state = device.state.value
-                        val visible = state.visibleModes(device.metadata.value.model, appDataRepository.settings.value.accessibilitySettings)
-                        // Android shows at most three notification actions.
-                        val modes = if (visible.size > 3) visible - ListeningOption.OFF else visible
-                        val active = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt()
-                        modes.firstOrNull { it.command == active }?.let { updatedNotificationBuilder.setSubText(getString(it.label)) }
-                        modes.forEach { mode ->
-                            val command = Intent(this, LibrePodsService::class.java).apply {
-                                action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                identifier = "${device.macAddress.value}/${mode.command}"
-                                putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
-                                putExtra(LibrePodsIntents.Extras.ANC_MODE, mode.command)
-                            }
-                            updatedNotificationBuilder.addAction(
-                                mode.icon,
-                                getString(mode.label),
-                                PendingIntent.getService(
-                                    this, notificationId, command,
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                )
-                            )
-                        }
-                        updatedNotificationBuilder.setOnlyAlertOnce(true)
-                    } else {
-                        updatedNotificationBuilder.addAction(
-                            R.drawable.ic_power,
-                            getString(R.string.connect),
-                            PendingIntent.getService(
-                                this,
-                                notificationId + 5,
-                                Intent(this, LibrePodsService::class.java).apply {
-                                    action = LibrePodsIntents.ACTION_CONNECT
-                                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                },
-                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                            )
-                        )
-                    }
-
-                    val updatedNotification = updatedNotificationBuilder.build()
-
-                    notificationManager.notify(notificationId, updatedNotification)
+        if (device is AppleDevice && device.connectionState.value == ConnectionState.CONNECTED) {
+            val updatedNotificationBuilder =
+                NotificationCompat.Builder(this, "device_${device.macAddress}")
+                    .setSmallIcon(R.drawable.ic_airpods)
+                    .setContentTitle(device.metadata.value.name)
+                    .setContentText(device.state.value.battery.joinToString(" ") { "${it.component.name[0]}: ${it.level}%" })
+                    .setContentIntent(pendingIntent)
+                    .setCategory(Notification.CATEGORY_STATUS)
+                    .setPriority(NotificationCompat.PRIORITY_LOW)
+                    .setOngoing(true)
+            val state = device.state.value
+            val visible = state.visibleModes(device.metadata.value.model, appDataRepository.settings.value.accessibilitySettings)
+            // Android shows at most three notification actions.
+            val modes = if (visible.size > 3) visible - ListeningOption.OFF else visible
+            val active = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt()
+            modes.firstOrNull { it.command == active }?.let { updatedNotificationBuilder.setSubText(getString(it.label)) }
+            modes.forEach { mode ->
+                val command = Intent(this, LibrePodsService::class.java).apply {
+                    action = LibrePodsIntents.ACTION_SET_ANC_MODE
+                    identifier = "${device.macAddress.value}/${mode.command}"
+                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                    putExtra(LibrePodsIntents.Extras.ANC_MODE, mode.command)
                 }
+                updatedNotificationBuilder.addAction(
+                    mode.icon,
+                    getString(mode.label),
+                    PendingIntent.getService(
+                        this, notificationId, command,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
             }
-
+            updatedNotificationBuilder.setOnlyAlertOnce(true)
+            notificationManager.notify(notificationId, updatedNotificationBuilder.build())
         } else {
             notificationManager.cancel(notificationId)
         }
@@ -1181,6 +1220,9 @@ class LibrePodsService: Service() {
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(disconnectedNotificationChannel)
         notificationManager.createNotificationChannel(hrmAlertChannel)
+        notificationManager.createNotificationChannel(
+            NotificationChannel(NEARBY_CHANNEL, getString(R.string.nearby_airpods), NotificationManager.IMPORTANCE_DEFAULT)
+        )
 
         val notificationSettingsIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, packageName)

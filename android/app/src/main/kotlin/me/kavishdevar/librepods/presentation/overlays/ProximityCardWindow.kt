@@ -29,6 +29,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
@@ -59,8 +60,8 @@ class ProximityCardWindow(
     private var name by mutableStateOf("AirPods Pro2")
     private var batteries by mutableStateOf(emptySet<Battery>())
     private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
-    private var onConnect: () -> Unit = {}
-    private var airPodsConnected by mutableStateOf(false)
+    var owner: MacAddress? = null
+        private set
 
     var usingAccessibilityService by mutableStateOf(false)
         private set
@@ -125,30 +126,24 @@ class ProximityCardWindow(
         this.batteries = batteries
     }
 
-    fun updateConnectionState(airPodsConnected: Boolean) {
-        this.airPodsConnected = airPodsConnected
-    }
-
     fun show(
         name: String = this.name,
         batteries: Set<Battery> = this.batteries,
         spec: AirPodsSpec = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3),
-        onConnect: () -> Unit = this.onConnect,
-        airPodsConnected: Boolean = this.airPodsConnected
+        owner: MacAddress? = null
     ) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             Handler(Looper.getMainLooper()).post {
-                show(name, batteries, spec, onConnect, airPodsConnected)
+                show(name, batteries, spec, owner)
             }
             return
         }
 
+        this.owner = owner
         this.name = name
         this.batteries = batteries
         this.spec = spec
-        this.onConnect = onConnect
         this.cardState = ProximityCardState.VISIBLE
-        this.airPodsConnected = airPodsConnected
 
         if (composeView == null) {
             setupComposeView()
@@ -248,11 +243,9 @@ class ProximityCardWindow(
                         videoResId = spec.videoResId,
 
                         cardState = cardState,
-                        onConnect = onConnect,
                         onClosed = {
                             cleanupAndRemoveView()
                         },
-                        airPodsConnected = airPodsConnected
                     )
                 }
             }
@@ -282,6 +275,7 @@ class ProximityCardWindow(
         } catch (e: Exception) {
             Log.e("ProximityCardWindow", "Error removing view: $e")
         } finally {
+            owner = null
             composeView = null
             lifecycleOwner = null
             cardState = ProximityCardState.CLOSED

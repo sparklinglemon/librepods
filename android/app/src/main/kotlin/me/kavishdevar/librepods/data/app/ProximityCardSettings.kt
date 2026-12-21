@@ -13,6 +13,7 @@ data class ProximityCardSettings(
     val backgroundColor: OverlayBackgroundColor = OverlayBackgroundColor.Default(OverlayType.ProximityCard),
     val backgroundAlpha: Float = 0.95f,
 
+    // Retained for compatibility with saved settings. Nearby connections use notifications.
     val showConnectButton: Boolean = true,
 
     val batteryStyle: OverlayBatteryStyle = OverlayBatteryStyle.CIRCLE_TEXT,
