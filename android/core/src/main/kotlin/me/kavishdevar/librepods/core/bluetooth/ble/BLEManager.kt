@@ -209,6 +209,7 @@ class BLEManager(
     }
 
     private fun processScanResult(result: ScanResult) {
+        diagnostics.results++
         val data = result.scanRecord?.getManufacturerSpecificData(0x004C) ?: return
         val payload = ProximityPayload.classify(data) ?: return
         retryAvailable = true

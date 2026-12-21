@@ -5,6 +5,7 @@ class NearbyDiagnostics {
     var scanning = false
     var scanError: Int? = null
     var identities = 0
+    var results = 0
     var broadcasts = 0
     var matched = 0
     var lastMatchMs: Long? = null
@@ -25,6 +26,31 @@ enum class ProximityPayload {
             data.size < 27 -> null
             data[1].toInt() == 25 || data[2].toInt() == 1 -> BUDS
             else -> null
+        }
+    }
+}
+
+/** Counts events, including repeat sightings. No packet contents are retained. */
+class ScanSample {
+    var results = 0
+        private set
+    var apple = 0
+        private set
+    var buds = 0
+        private set
+    var cases = 0
+        private set
+    var otherProximity = 0
+        private set
+
+    fun record(appleData: ByteArray?) {
+        results++
+        if (appleData == null) return
+        apple++
+        when (ProximityPayload.classify(appleData)) {
+            ProximityPayload.BUDS -> buds++
+            ProximityPayload.CASE -> cases++
+            null -> if (appleData.firstOrNull() == 7.toByte()) otherProximity++
         }
     }
 }

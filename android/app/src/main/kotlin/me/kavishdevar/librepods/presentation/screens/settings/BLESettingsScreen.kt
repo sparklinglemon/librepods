@@ -84,6 +84,7 @@ fun BLESettingsScreen(
             Spacer(modifier = Modifier.height(topPadding))
 
             NearbyStatus()
+            NearbyScanTest()
 
             Text(
                 text = stringResource(R.string.do_not_change),
