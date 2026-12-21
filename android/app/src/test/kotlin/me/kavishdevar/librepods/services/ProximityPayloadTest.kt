@@ -51,4 +51,33 @@ class ProximityPayloadTest {
         assertEquals(0, next.results)
         assertEquals(0, next.buds)
     }
+
+    @Test fun identityCheckDoesNotDependOnAppleOrProximityFormat() {
+        val sample = ScanSample()
+        sample.record(null, known = true)
+        sample.record(byteArrayOf(16, 2, 7, 1), known = true)
+        sample.record(packet(25, 1))
+        assertEquals(2, sample.paired)
+        assertEquals(1, sample.pairedApple)
+        assertEquals(0, sample.pairedProximity)
+        assertEquals(1, sample.buds)
+        assertEquals("0x10 × 1", sample.topTypes(pairedOnly = true))
+    }
+
+    @Test fun embeddedProximityIsCountedAtAMessageBoundary() {
+        val sample = ScanSample()
+        sample.record(byteArrayOf(16, 2, 7, 0) + packet(25, 1), known = true)
+        assertEquals(1, sample.pairedProximity)
+        assertEquals(1, sample.embedded)
+        assertEquals(1, sample.buds)
+    }
+
+    @Test fun malformedLengthNeverCausesASearchInsideThePayload() {
+        val sample = ScanSample()
+        sample.record(byteArrayOf(16, 31) + packet(25, 1))
+        sample.record(byteArrayOf(16, 2, 7, 0, 7, 25))
+        assertEquals(0, sample.embedded)
+        assertEquals(0, sample.buds)
+        assertEquals(0, sample.otherProximity)
+    }
 }

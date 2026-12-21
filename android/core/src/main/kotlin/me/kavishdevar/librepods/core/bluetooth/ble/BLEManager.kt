@@ -205,6 +205,7 @@ class BLEManager(
         }
         diagnostics.identities = irkMap.size
         if (encKey?.size == 16) encKeyMap[address] = encKey
+        diagnostics.identitiesWithBatteryKey = irkMap.keys.count { it in encKeyMap }
         rejectedRandomMac.clear()
     }
 
@@ -224,6 +225,14 @@ class BLEManager(
         if (macAddress in rejectedRandomMac) return
         val deviceMac = resolveDeviceMac(macAddress) ?: return
         handleResolvedAppleBudsAdvertisement(deviceMac, data)
+    }
+
+    // Read-only: a diagnostic sighting must never populate the scanner's rejection
+    // cache, refresh proximity, or initiate a connection.
+    fun matchesPairedDevice(address: String): Boolean {
+        val devices = getDevices()
+        if (devices.keys.any { it.value.equals(address, ignoreCase = true) }) return true
+        return irkMap.any { (device, irk) -> device in devices && verifyRPA(address, irk) }
     }
 
     private fun resolveDeviceMac(bleMac: MacAddress): MacAddress? {

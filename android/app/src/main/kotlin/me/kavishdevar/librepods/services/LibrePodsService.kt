@@ -290,6 +290,7 @@ class LibrePodsService: Service() {
 
     override fun onCreate() {
         super.onCreate()
+        diagnostics.matchesPairedDevice = bleManager::matchesPairedDevice
         (application as LibrePodsApplication).nearbyDiagnostics = diagnostics
 
         observeAppSettings()
@@ -377,6 +378,7 @@ class LibrePodsService: Service() {
         registeredTelephonyManager?.unregisterTelephonyCallback(telephonyCallback)
         registeredTelephonyManager = null
         MediaController.release()
+        diagnostics.matchesPairedDevice = null
         bleManager.stop()
         proximityPrompts.keys.forEach(::cancelNearbyNotification)
         if (proximityCardWindow.owner != null) proximityCardWindow.close()

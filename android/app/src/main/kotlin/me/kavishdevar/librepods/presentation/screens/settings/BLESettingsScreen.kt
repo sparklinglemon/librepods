@@ -163,7 +163,7 @@ private fun NearbyStatus() {
                     "Last match ${age}s ago · ${stats.lastState} · $ear"
                 }
                 value = buildString {
-                    appendLine("$scan · ${stats.identities} paired identities loaded")
+                    appendLine("$scan · Paired identities ${stats.identities} · With battery key ${stats.identitiesWithBatteryKey}")
                     appendLine("Earbud broadcasts ${stats.broadcasts} · Matched ${stats.matched}")
                     if (last != null) appendLine(last)
                     append(when {

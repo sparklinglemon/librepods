@@ -63,11 +63,19 @@ private suspend fun runScanTest(app: LibrePodsApplication, display: (String) -> 
     val initialResults = service.results
     val initialBuds = service.broadcasts
     val initialMatches = service.matched
+    var matchUnavailable = false
     var error: Int? = null
     var active = true
     val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            if (active) sample.record(result.scanRecord?.getManufacturerSpecificData(0x004C))
+            if (!active) return
+            val known = try {
+                service.matchesPairedDevice?.invoke(result.device.address)
+            } catch (_: SecurityException) {
+                null
+            }
+            if (known == null) matchUnavailable = true
+            sample.record(result.scanRecord?.getManufacturerSpecificData(0x004C), known == true)
         }
 
         override fun onBatchScanResults(results: List<ScanResult?>?) {
@@ -82,6 +90,14 @@ private suspend fun runScanTest(app: LibrePodsApplication, display: (String) -> 
     fun report(status: String) = display(buildString {
         appendLine(status)
         appendLine("All BLE results ${sample.results} · Apple ${sample.apple}")
+        if (matchUnavailable || service.matchesPairedDevice == null) {
+            appendLine("Paired device check unavailable")
+        } else {
+            appendLine("Paired results ${sample.paired} · Apple ${sample.pairedApple} · Proximity ${sample.pairedProximity}")
+        }
+        appendLine("Apple types: ${sample.topTypes()}")
+        if (sample.pairedApple > 0) appendLine("Paired types: ${sample.topTypes(pairedOnly = true)}")
+        appendLine("Embedded proximity ${sample.embedded}")
         appendLine("Earbuds ${sample.buds} · Cases ${sample.cases} · Other proximity ${sample.otherProximity}")
         if (app.nearbyDiagnostics !== service) append("Service restarted. Run the test again.")
         else append("Normal scan ${service.results - initialResults} · Earbuds ${service.broadcasts - initialBuds} · Matched ${service.matched - initialMatches}")
