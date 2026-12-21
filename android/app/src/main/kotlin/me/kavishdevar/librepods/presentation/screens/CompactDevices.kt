@@ -71,6 +71,7 @@ internal fun CompactDevices(
                         Text(metadata.name, style = MaterialTheme.typography.titleMedium)
                         Text(when {
                             connected -> stringResource(R.string.lp_connected) + "  " + charge
+                            connection == ConnectionState.AVAILABLE -> stringResource(R.string.available)
                             charge.isNotEmpty() -> stringResource(R.string.lp_last_charge) + "  " + charge
                             else -> stringResource(R.string.not_connected)
                         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

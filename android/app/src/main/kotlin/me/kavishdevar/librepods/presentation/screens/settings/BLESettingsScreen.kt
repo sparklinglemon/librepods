@@ -14,7 +14,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import me.kavishdevar.librepods.LibrePodsApplication
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -76,6 +83,8 @@ fun BLESettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
+            NearbyStatus()
+
             Text(
                 text = stringResource(R.string.do_not_change),
                 style = MaterialTheme.typography.bodyMedium,
@@ -129,4 +138,44 @@ fun BLESettingsScreen(
             Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
+}
+
+@Composable
+private fun NearbyStatus() {
+    val app = LocalContext.current.applicationContext as? LibrePodsApplication ?: return
+    val owner = LocalLifecycleOwner.current
+    val summary by produceState("", owner, app) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val stats = app.nearbyDiagnostics
+                val manager = app.getSystemService(android.app.NotificationManager::class.java)
+                val blocked = !manager.areNotificationsEnabled() ||
+                    manager.getNotificationChannel("nearby_airpods")?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+                val scan = when {
+                    stats.scanning -> "Scanning"
+                    stats.scanError != null -> "Scan error ${stats.scanError}"
+                    else -> "Scan inactive"
+                }
+                val last = stats.lastMatchMs?.let {
+                    val age = (android.os.SystemClock.elapsedRealtime() - it) / 1000
+                    val ear = if (stats.inEar) "in ear" else "no in-ear signal"
+                    "Last match ${age}s ago · ${stats.lastState} · $ear"
+                }
+                value = buildString {
+                    appendLine("$scan · ${stats.identities} paired identities loaded")
+                    appendLine("Earbud broadcasts ${stats.broadcasts} · Matched ${stats.matched}")
+                    if (last != null) appendLine(last)
+                    append(when {
+                        blocked -> "Notifications blocked"
+                        stats.notificationSent -> "Notification sent"
+                        else -> "No notification sent"
+                    })
+                    if (stats.connectionAttempted) append(" · Connection attempted")
+                }
+                delay(1000)
+            }
+        }
+    }
+    Text(stringResource(R.string.nearby_airpods), style = MaterialTheme.typography.titleMedium)
+    Text(summary, style = MaterialTheme.typography.bodyMedium)
 }

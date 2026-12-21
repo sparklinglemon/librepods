@@ -43,6 +43,7 @@ class BLEManager(
 
     private val getDevices: () -> Map<MacAddress, Device<*, *, *>>,
 
+    private val diagnostics: NearbyDiagnostics,
     private val onBudsSeen: (AppleDevice, Boolean) -> Unit,
 ) {
     companion object {
@@ -59,6 +60,7 @@ class BLEManager(
 
     data class ScanConfig(val mode: Int, val reportDelay: Long = 0L)
 
+    private var retryAvailable = true
     private var activeConfig: ScanConfig? = null
     private var activeCallback: ScanCallback? = null
     private val starts = ArrayDeque<Long>()
@@ -92,6 +94,10 @@ class BLEManager(
     fun configure(config: ScanConfig?) {
         pendingStart?.cancel()
         pendingStart = null
+        if (config == null) {
+            diagnostics.scanError = null
+            retryAvailable = true
+        }
         if (activeConfig == config) return
         stop()
         if (config == null) return
@@ -117,14 +123,15 @@ class BLEManager(
             .setReportDelay(config.reportDelay)
             .build()
 
+        // Match the standard 25-byte proximity payload, including variants with
+        // different pairing flags. Identity is still checked against bonded devices.
         val budsFilter = ScanFilter.Builder()
-            .setManufacturerData(
-                0x004C,
-                byteArrayOf(0x07, 0x00, 0x01),
-                byteArrayOf(0xFF.toByte(), 0x00, 0xFF.toByte())
-            )
+            .setManufacturerData(0x004C, byteArrayOf(0x07, 0x19))
             .build()
 
+        val pairedBudsFilter = ScanFilter.Builder()
+            .setManufacturerData(0x004C, byteArrayOf(7, 0, 1), byteArrayOf(-1, 0, -1))
+            .build()
         val chargingCaseFilter = ScanFilter.Builder()
             .setManufacturerData(
                 0x004C,
@@ -145,20 +152,36 @@ class BLEManager(
             override fun onScanFailed(errorCode: Int) {
                 if (activeCallback !== this) return
                 Log.e(TAG, "BLE scan failed: $errorCode")
-                stop()
+                scanFailed(config, errorCode)
             }
         }
         try {
             starts.addLast(now)
-            bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, callback)
+            bleScanner.startScan(listOf(budsFilter, chargingCaseFilter, pairedBudsFilter), scanSettings, callback)
             activeCallback = callback
             activeConfig = config
+            diagnostics.scanning = true
+            diagnostics.scanError = null
         } catch (e: Exception) {
             Log.e(TAG, "error starting BLE scan", e)
+            scanFailed(config, -1)
+        }
+    }
+
+    private fun scanFailed(config: ScanConfig, error: Int) {
+        stop()
+        diagnostics.scanError = error
+        if (!retryAvailable) return
+        retryAvailable = false
+        pendingStart = scope.launch(Dispatchers.Main) {
+            delay(31_000L)
+            pendingStart = null
+            configure(config)
         }
     }
 
     fun stop() {
+        diagnostics.scanning = false
         pendingStart?.cancel()
         pendingStart = null
         val callback = activeCallback ?: return
@@ -176,33 +199,30 @@ class BLEManager(
 
     // Run on the scan callback thread, including when keys arrive after the first scan.
     fun updateKeys(address: MacAddress, irk: ByteArray?, encKey: ByteArray?) {
-        if (irk != null && !irk.contentEquals(irkMap[address])) {
+        if (irk?.size == 16 && !irk.contentEquals(irkMap[address])) {
             irkMap[address] = irk
             rpasByPublicMac.remove(address)
         }
-        if (encKey != null) encKeyMap[address] = encKey
+        diagnostics.identities = irkMap.size
+        if (encKey?.size == 16) encKeyMap[address] = encKey
         rejectedRandomMac.clear()
     }
 
     private fun processScanResult(result: ScanResult) {
+        val data = result.scanRecord?.getManufacturerSpecificData(0x004C) ?: return
+        val payload = ProximityPayload.classify(data) ?: return
+        retryAvailable = true
         val macAddress = MacAddress(result.device.address)
-
-        if (rejectedRandomMac.contains(macAddress)) return
-
-        val manufacturerData = result.scanRecord?.getManufacturerSpecificData(0x004C)?: return
-
-
-        if (handleAppleCaseAdvertisement(macAddress, manufacturerData)) {
+        if (payload == ProximityPayload.CASE) {
+            if (macAddress !in rejectedRandomMac && !handleAppleCaseAdvertisement(macAddress, data)) {
+                rejectedRandomMac.add(macAddress)
+            }
             return
         }
-
-        val deviceMac = resolveDeviceMac(macAddress)
-        if (deviceMac != null) {
-            handleResolvedAppleBudsAdvertisement(deviceMac, manufacturerData)
-            return
-        }
-
-        rejectedRandomMac.add(macAddress)
+        diagnostics.broadcasts++
+        if (macAddress in rejectedRandomMac) return
+        val deviceMac = resolveDeviceMac(macAddress) ?: return
+        handleResolvedAppleBudsAdvertisement(deviceMac, data)
     }
 
     private fun resolveDeviceMac(bleMac: MacAddress): MacAddress? {
@@ -237,27 +257,22 @@ class BLEManager(
         publicMac: MacAddress,
         data: ByteArray
     ) {
-        if (data.size < 16) return
-        val encrypted = data.copyOfRange(data.size - 16, data.size)
-
-        val plaintext = try {
-            @SuppressLint("GetInstance")
-            val cipher = Cipher.getInstance("AES/ECB/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(encKeyMap[publicMac], "AES"))
-            cipher.doFinal(encrypted)
-        } catch (_: Exception) {
-            Log.e(TAG, "error decrypting data for device ${publicMac.toRedactedString()}")
-            return
-        }
-
-        if (plaintext == null) {
-            Log.e(TAG, "decrypted data is null for device ${publicMac.toRedactedString()}")
+        // Only the detailed battery readings need the payload key. The device
+        // identity has already been resolved and the activity flags are public.
+        val plaintext = encKeyMap[publicMac]?.let { key ->
+            try {
+                @SuppressLint("GetInstance")
+                val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
+                cipher.doFinal(data.copyOfRange(data.size - 16, data.size))
+            } catch (_: java.security.GeneralSecurityException) {
+                null
+            }
         }
 
         recordSighting(publicMac)
-        val paired = data[2].toInt() == 1
-        val modelId = ((data[3].toInt() and 0xFF) shl 8) or (data[4].toInt() and 0xFF)
-
+        diagnostics.matched++
+        diagnostics.lastMatchMs = SystemClock.elapsedRealtime()
         val status = data[5].toInt() and 0xFF
         val lid = data[8].toInt() and 0xFF
         val color = DeviceColor.fromProximity(data[9])
@@ -270,12 +285,16 @@ class BLEManager(
         val isLeftInEar = if (xorFactor) (status and 0x08) != 0 else (status and 0x02) != 0
         val isRightInEar = if (xorFactor) (status and 0x02) != 0 else (status and 0x08) != 0
 
+        diagnostics.lastState = state.name
+        val wearing = isLeftInEar || isRightInEar
+        diagnostics.inEar = wearing
         val isFlipped = !primaryLeft
 
         val leftByteIndex = if (isFlipped) 2 else 1
         val rightByteIndex = if (isFlipped) 1 else 2
 
-        val batteries = buildSet {
+        val batteries = buildSet<Battery> {
+            if (plaintext == null) return@buildSet
             for ((component, index) in listOf(
                 BatteryComponent.CASE to 3,
                 BatteryComponent.LEFT to leftByteIndex,
@@ -296,9 +315,9 @@ class BLEManager(
             }
         }
 
-        val caseCanBeOpen = thisInCase || batteries.any {
+        val caseCanBeOpen = !wearing && (thisInCase || batteries.any {
             it.component != BatteryComponent.CASE && it.status == BatteryStatus.CHARGING
-        }
+        })
         val lidOpen = ((lid shr 3) and 0x01) == 0 && caseCanBeOpen
 
         val device = (getDevices()[publicMac] as? AppleDevice)

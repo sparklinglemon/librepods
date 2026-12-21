@@ -366,7 +366,7 @@ class AACPManager(private val device: AppleDevice) {
                 val packet = MagicKeyResponsePacket.parse(packet)
 
                 device.updateState {
-                    it.copy(magicKeys = packet.magicKeys)
+                    it.copy(magicKeys = it.magicKeys + packet.magicKeys)
                 }
 
                 device.updateState {

@@ -62,6 +62,7 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
+import me.kavishdevar.librepods.core.bluetooth.ble.NearbyDiagnostics
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.Recording
@@ -132,12 +133,15 @@ class LibrePodsService: Service() {
     }
 
 
+    private val diagnostics = NearbyDiagnostics()
+
     private val bleManager by lazy {
         BLEManager(
             context = this,
             scope = serviceCoroutineScope,
 
             getDevices = { devices.value },
+            diagnostics = diagnostics,
             onBudsSeen = ::onBudsSeen
         )
     }
@@ -232,6 +236,22 @@ class LibrePodsService: Service() {
         }
     }
 
+    private val connectingNearby = java.util.concurrent.ConcurrentHashMap.newKeySet<MacAddress>()
+
+    private fun connectNearby(device: AppleDevice) {
+        if (!connectingNearby.add(device.macAddress)) return
+        serviceCoroutineScope.launch {
+            try {
+                if (device.connectionState.value != ConnectionState.AVAILABLE) return@launch
+                // The control socket alone does not request Android's Bluetooth audio profiles.
+                withContext(Dispatchers.Main) { diagnostics.connectionAttempted = true }
+                if (device.connect()) device.connectAudio()
+            } finally {
+                connectingNearby.remove(device.macAddress)
+            }
+        }
+    }
+
     private fun attemptConnect(trigger: String) {
         val candidates = bleManager.getCandidateDevicesForProxConnect()
         if (candidates.isEmpty()) {
@@ -262,7 +282,7 @@ class LibrePodsService: Service() {
                     TAG,
                     "Connecting to ${device.macAddress.toRedactedString()} (state state: $accessoryState) for $trigger"
                 )
-                device.connect()
+                connectNearby(device)
                 break
             }
         }
@@ -270,6 +290,7 @@ class LibrePodsService: Service() {
 
     override fun onCreate() {
         super.onCreate()
+        (application as LibrePodsApplication).nearbyDiagnostics = diagnostics
 
         observeAppSettings()
 
@@ -313,11 +334,9 @@ class LibrePodsService: Service() {
                 LibrePodsIntents.ACTION_CONNECT -> {
                     val target = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)
                     val device = devices.value.values.firstOrNull { it.macAddress.value == target }
-                    if (device != null) {
+                    if (device is AppleDevice) {
                         cancelNearbyNotification(device.macAddress)
-                        serviceCoroutineScope.launch {
-                            if (device.connectionState.value == ConnectionState.AVAILABLE) device.connect()
-                        }
+                        connectNearby(device)
                     }
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
@@ -615,7 +634,7 @@ class LibrePodsService: Service() {
                                 System.currentTimeMillis() - state.lastDisconnected > 5_000
                             ) {
                                 Log.i(TAG, "device ${device.macAddress.toRedactedString()} is nearby and disconnected, connecting")
-                                device.connect()
+                                connectNearby(device)
                             }
                         }
                     }
@@ -707,6 +726,7 @@ class LibrePodsService: Service() {
             .setOnlyAlertOnce(true)
             .build()
         getSystemService(NotificationManager::class.java).notify(address.value, 0, notification)
+        diagnostics.notificationSent = true
     }
 
     private fun updateBleScan() {
@@ -773,16 +793,15 @@ class LibrePodsService: Service() {
                 }
 
                 // Several fields can change in one conflated emission, so every changed field is handled.
-                if (state.state != previousState.state) {
-                    if (state.state == AccessoryState.Disconnected) {
-                        if (deviceSettings.alwaysConnectWhenAccessoryDisconnected && System.currentTimeMillis() - state.lastDisconnected > 5_000) {
-                            Log.d(TAG, "device ${device.macAddress.toRedactedString()} is now disconnected, connecting")
-                        }
-                    }
-
-                    if (MediaController.getMusicActive()) {
-                        attemptConnect("media")
-                    }
+                // A BLE report can deliver the accessory state before its in-ear reading.
+                val startedWearing = state.componentState != previousState.componentState &&
+                    earPresenceOf(previousState.componentState) == EarPresence.NONE &&
+                    earPresenceOf(state.componentState) != EarPresence.NONE
+                if ((startedWearing || state.state != previousState.state) &&
+                    device.connectionState.value == ConnectionState.AVAILABLE &&
+                    MediaController.getMusicActive()
+                ) {
+                    attemptConnect("media")
                 }
 
                 if (state.capabilities != previousState.capabilities) {
@@ -893,7 +912,7 @@ class LibrePodsService: Service() {
                     )
                     val earDetectionEnabled = earDetectionCtrlCmdValue[0] == 0x01.toByte() || deviceSettings.earDetectionEnabled // temporary, cache broken (?)
                     Log.d(TAG, "ear detection enabled: $earDetectionEnabled")
-                    if (earDetectionEnabled) {
+                    if (earDetectionEnabled && device.connectionState.value == ConnectionState.CONNECTED) {
                         processComponentStateChange(
                             device = device,
                             previousComponentState = previousState.componentState,
