@@ -151,14 +151,7 @@
     <string name="set_encryption_key_description">Đặt thủ công giá trị ENC_KEY được sử dụng để giải mã quảng cáo BLE</string>
     <string name="use_alternate_head_tracking_packets">Sử dụng gói theo dõi đầu thay thế</string>
     <string name="use_alternate_head_tracking_packets_description">Bật tính năng này nếu theo dõi chuyển động đầu không hoạt động. Điều này gửi dữ liệu khác đến AirPods để yêu cầu/dừng dữ liệu theo dõi chuyển động đầu.</string>
-    <string name="act_as_an_apple_device">Hoạt động như thiết bị Apple</string>
-    <string name="act_as_an_apple_device_description">Bật kết nối đa thiết bị và các tính năng Trợ năng như tùy chỉnh chế độ xuyên âm (khuếch đại, âm sắc, giảm tiếng ồn môi trường, tăng cường hội thoại và EQ)</string>
-    <string name="act_as_an_apple_device_warning">Có thể không ổn định!! Tối đa hai thiết bị có thể kết nối với AirPods của bạn. Nếu bạn đang sử dụng với thiết bị Apple như iPad hoặc Mac, vui lòng kết nối thiết bị đó trước rồi mới đến Android.</string>
-    <string name="reset_hook_offset">Đặt lại độ lệch hook</string>
-    <string name="reset_hook_offset_description">Thao tác này sẽ xóa độ lệch hook hiện tại và yêu cầu bạn thực hiện lại quy trình thiết lập. Bạn có chắc chắn muốn tiếp tục?</string>
     <string name="reset">Đặt lại</string>
-    <string name="hook_offset_reset_success">Đã đặt lại độ lệch hook. Đang chuyển hướng đến thiết lập...</string>
-    <string name="hook_offset_reset_failure">Không thể đặt lại độ lệch hook</string>
     <string name="irk_set_success">Đã đặt IRK thành công</string>
     <string name="encryption_key_set_success">Đã đặt khóa mã hóa thành công</string>
     <string name="irk_hex_value">Giá trị Hex IRK</string>
@@ -167,7 +160,6 @@
     <string name="enter_enc_key_hex">Nhập ENC_KEY 16 byte dưới dạng chuỗi hex (32 ký tự):</string>
     <string name="must_be_32_hex_chars">Phải chính xác 32 ký tự hex</string>
     <string name="error_converting_hex">Lỗi chuyển đổi hex:</string>
-    <string name="found_offset_restart_bluetooth">vui lòng khởi động lại tiến trình Bluetooth</string>
     <string name="digital_assistant">Trợ lý kỹ thuật số</string>
     <string name="on">Bật</string>
     <string name="camera_remote">Điều khiển máy ảnh từ xa</string>
@@ -186,9 +178,6 @@
     <string name="att_manager_is_null_try_reconnecting">Trình quản lý ATT là null, thử kết nối lại.</string>
     <string name="permissions_required">Các quyền sau là cần thiết để sử dụng ứng dụng. Vui lòng cấp chúng để tiếp tục.</string>
     <string name="shake_your_head_or_nod">Lắc đầu hoặc gật đầu!</string>
-    <string name="root_access_required">Yêu cầu quyền truy cập root</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">Ứng dụng này cần quyền truy cập root để hook vào thư viện Bluetooth</string>
-    <string name="root_access_denied">Quyền truy cập root đã bị từ chối. Vui lòng cấp quyền root.</string>
     <string name="troubleshooting_steps">Các bước khắc phục sự cố</string>
     <string name="hearing_test_value_instruction">Vui lòng nhập giá trị mất thính lực tính bằng dbHL</string>
     <string name="about">Giới thiệu</string>

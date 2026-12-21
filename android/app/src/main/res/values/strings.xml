@@ -160,14 +160,7 @@
     <string name="set_encryption_key_description">Manually set the ENC_KEY value used for decrypting BLE advertisements</string>
     <string name="use_alternate_head_tracking_packets">Use alternate head tracking packets</string>
     <string name="use_alternate_head_tracking_packets_description">Enable this if head tracking doesn\'t work for you. This sends different data to AirPods for requesting/stopping head tracking data.</string>
-    <string name="act_as_an_apple_device">Act as an Apple device</string>
-    <string name="act_as_an_apple_device_description">Enables multi-device connectivity and Accessibility features like customizing transparency mode (amplification, tone, ambient noise reduction, conversation boost, and EQ)</string>
-    <string name="act_as_an_apple_device_warning">Might be unstable!! A maximum of two devices can be connected to your AirPods. If you are using with an Apple device like an iPad or Mac, then please connect that device first and then your Android.</string>
-    <string name="reset_hook_offset">Reset Hook Offset</string>
-    <string name="reset_hook_offset_description">This will clear the current hook offset and require you to go through the setup process again. Are you sure you want to continue?</string>
     <string name="reset">Reset</string>
-    <string name="hook_offset_reset_success">Hook offset has been reset. Redirecting to setup...</string>
-    <string name="hook_offset_reset_failure">Failed to reset hook offset</string>
     <string name="irk_set_success">IRK has been set successfully</string>
     <string name="encryption_key_set_success">Encryption key has been set successfully</string>
     <string name="irk_hex_value">IRK Hex Value</string>
@@ -176,7 +169,6 @@
     <string name="enter_enc_key_hex">Enter 16-byte ENC_KEY as hex string (32 characters):</string>
     <string name="must_be_32_hex_chars">Must be exactly 32 hex characters</string>
     <string name="error_converting_hex">Error converting hex:</string>
-    <string name="found_offset_restart_bluetooth">Please restart the Bluetooth process</string>
     <string name="digital_assistant">Digital Assistant</string>
     <string name="on">On</string>
     <string name="camera_remote">Camera Remote</string>
@@ -195,9 +187,6 @@
     <string name="att_manager_is_null_try_reconnecting">ATT Manager is null, Try reconnecting.</string>
     <string name="permissions_required">The following permissions are required to use the app. Please grant them to continue.</string>
     <string name="shake_your_head_or_nod">Shake your head or nod!</string>
-    <string name="root_access_required">Root Access Required</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">This app needs root access to hook onto the Bluetooth library</string>
-    <string name="root_access_denied">Root access was denied. Please grant root permissions.</string>
     <string name="troubleshooting_steps">Troubleshooting Steps</string>
     <string name="hearing_test_value_instruction">Please enter the loss values in dbHL</string>
     <string name="about">About</string>
@@ -236,24 +225,9 @@
     <string name="no">No</string>
     <string name="yes">Yes</string>
     <string name="settings">Settings</string>
-    <string name="requires_xposed">requires xposed</string>
     <string name="bypass_compatibility_check">Bypass compatibility check</string>
-    <string name="bypass_compatiblity_check_confirmation">Are you sure your device is supported natively/you have Xposed module enabled?</string>
     <string name="not_supported">Not supported</string>
-    <string name="check_the_repository_for_more_info">
-        Many devices are not supported due to limitations in the Android Bluetooth stack.
-        \nOn these devices, root access with an Xposed framework is required for full functionality.
-        \n\nThis limitation has been addressed in newer Android versions. The following device configurations can run the app natively:
-        \n• Google Pixel® running Android 16 March update and later with the lateset Play system update
-        \n• Google Pixel® running 17 Beta 3 and above
-        \n• OnePlus devices running OxygenOS 16 or later
-        \n• Oppo devices running ColorOS 16 or later
-        \n\nFor details, see the project documentation.
-    </string>
     <string name="name_your_own_price">(Name your own price)</string>
-    <string name="compatibility_play_dialog_confirmation">
-        This device may not be supported due to platform limitations and requires an Xposed framework. Tick the checkbox below and type OK to continue.
-    </string>
     <string name="type_ok_to_continue">Type "%s" to continue</string>
     <string name="proceed">Proceed</string>
     <string name="read_compatibility_requirements">I have read compatibility requirements.</string>
@@ -263,13 +237,10 @@
     <string name="digital_assistant_on_long_press">Digital Assistant on Long Press</string>
     <string name="digital_assistant_on_long_press_description">Invoke Digital Assistant when long pressing the AirPods Pro stem.</string>
     <string name="customizations_unavailable">Customizations unavailable. Connect your AirPods at least once to access.</string>
-    <string name="xposed_available">Xposed available</string>
-    <string name="app_enabled_in_xposed">App enabled in Xposed</string>
     <string name="subject">Subject</string>
     <string name="describe_your_issue">Describe your issue</string>
     <string name="optimized_charging">Optimized Charge Limit</string>
     <string name="optimized_charging_description">AirPods can learn from your daily usage and determine when to charge to an optmized limit and when to allow or full charge. This limit adapts to your daily usage and preserves your battery lifespan over time.\nThis setting may not affect unsupported AirPods, or AirPods on an older firmware version.</string>
-    <string name="enable_app_in_xposed_or_update_device">Update your device or enable LibrePods in Xposed and reopen the app to proceed.</string>
     <string name="custom">Custom</string>
     <string name="recommended">Recommended</string>
     <string name="appearance">Appearance</string>

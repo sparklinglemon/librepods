@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.database.app.AppStateEntity
 import me.kavishdevar.librepods.repository.AppDataRepository
@@ -29,7 +28,6 @@ data class AppUiState(
     val settings: AppSettingsEntity = AppSettingsEntity(),
 
     val accessibilityServiceAvailable: Boolean = false,
-    val vendorIdHook: Boolean = false,
 
     val showResetDialog: Boolean = false,
 )
@@ -86,12 +84,6 @@ class AppSettingsViewModel(
         backupMessage = R.string.restore_complete
     }
 
-    private val xposedRemotePref = XposedRemotePrefProvider.create()
-
-    private val vendorIdHook = MutableStateFlow(
-        xposedRemotePref.getBoolean("vendor_id_hook", false)
-    )
-
     private var _showResetDialog = MutableStateFlow(false)
 
     private val appData = combine(
@@ -101,23 +93,15 @@ class AppSettingsViewModel(
         Pair(appState, appSettings)
     }
 
-    private val extras = combine(
-        vendorIdHook,
-        LibrePodsAccessibilityService.instance,
-    ) {
-        Pair(vendorIdHook, LibrePodsAccessibilityService.instance)
-    }
-
     val uiState = combine(
         appData,
-        extras,
+        LibrePodsAccessibilityService.instance,
         _showResetDialog
-    ) { (state, settings), (vendorIdHook, accessibilityService), _showResetDialog ->
+    ) { (state, settings), accessibilityService, _showResetDialog ->
         AppUiState(
             state = state,
             settings = settings,
-            vendorIdHook = vendorIdHook.value,
-            accessibilityServiceAvailable = accessibilityService.value != null,
+            accessibilityServiceAvailable = accessibilityService != null,
             showResetDialog = _showResetDialog
         )
     }.stateIn(
@@ -126,7 +110,6 @@ class AppSettingsViewModel(
         AppUiState(
             state = appDataRepository.state.value,
             settings = appDataRepository.settings.value,
-            vendorIdHook = vendorIdHook.value,
             accessibilityServiceAvailable = LibrePodsAccessibilityService.instance.value != null,
             showResetDialog = _showResetDialog.value
         )
@@ -139,11 +122,6 @@ class AppSettingsViewModel(
     fun updateState(
         transform: (AppStateEntity) -> AppStateEntity
     ) = appDataRepository.updateState(transform)
-
-    fun setVendorIdHook(enabled: Boolean) {
-        xposedRemotePref.putBoolean("vendor_id_hook", enabled)
-        vendorIdHook.value = enabled
-    }
 
     fun showResetDialog() {
         _showResetDialog.value = true

@@ -158,14 +158,7 @@
     <string name="set_encryption_key_description">手动设置用于解密蓝牙低功耗广播的 ENC_KEY 值。</string>
     <string name="use_alternate_head_tracking_packets">使用备用头部跟踪数据包</string>
     <string name="use_alternate_head_tracking_packets_description">如果头部跟踪对你无效，请启用此选项。这将向 AirPods 发送不同的数据以请求/停止头部跟踪数据。</string>
-    <string name="act_as_an_apple_device">模拟为 Apple 设备</string>
-    <string name="act_as_an_apple_device_description">启用多设备连接和辅助功能，例如自定义通透模式（放大、音调、环境降噪、对话增强和均衡器）</string>
-    <string name="act_as_an_apple_device_warning">可能不稳定！！你的 AirPods 最多可以连接两台设备。如果你正在与 iPad 或 Mac 等 Apple 设备一起使用，请先连接该设备，然后再连接你的 Android 设备。</string>
-    <string name="reset_hook_offset">重置钩子偏移</string>
-    <string name="reset_hook_offset_description">这将清除当前的钩子偏移，并要求你重新进行设置过程。你确定要继续吗？</string>
     <string name="reset">重置</string>
-    <string name="hook_offset_reset_success">钩子偏移已重置。正在重定向到设置…</string>
-    <string name="hook_offset_reset_failure">重置钩子偏移失败</string>
     <string name="irk_set_success">IRK 已成功设置</string>
     <string name="encryption_key_set_success">加密密钥已成功设置</string>
     <string name="irk_hex_value">IRK 十六进制值</string>
@@ -174,7 +167,6 @@
     <string name="enter_enc_key_hex">输入 16 字节 ENC_KEY 的十六进制字符串（32 个字符）：</string>
     <string name="must_be_32_hex_chars">必须是 32 个十六进制字符</string>
     <string name="error_converting_hex">十六进制转换错误：</string>
-    <string name="found_offset_restart_bluetooth">找到偏移量，请重启蓝牙进程</string>
     <string name="digital_assistant">数字助理</string>
     <string name="on">打开</string>
     <string name="camera_remote">相机遥控器</string>
@@ -193,9 +185,6 @@
     <string name="att_manager_is_null_try_reconnecting">ATT 管理器为空，请尝试重新连接。</string>
     <string name="permissions_required">使用此应用需要以下权限。请授予它们以继续。</string>
     <string name="shake_your_head_or_nod">摇摇头或点点头！</string>
-    <string name="root_access_required">需要 Root 权限</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">此应用需要 Root 权限才能挂钩到蓝牙库</string>
-    <string name="root_access_denied">Root 权限被拒绝。请授予 Root 权限。</string>
     <string name="troubleshooting_steps">故障排查步骤</string>
     <string name="hearing_test_value_instruction">请输入以 dbHL 为单位的听力损失值</string>
     <string name="about">关于</string>
@@ -233,14 +222,9 @@
     <string name="no">否</string>
     <string name="yes">是</string>
     <string name="settings">设置</string>
-    <string name="requires_xposed">需要 Xposed</string>
     <string name="bypass_compatibility_check">跳过兼容性检查</string>
-    <string name="bypass_compatiblity_check_confirmation">你确定你的设备原生受支持，或已启用 Xposed 模块吗？</string>
     <string name="not_supported">不受支持</string>
     <string name="name_your_own_price">（价格由你决定）</string>
-    <string name="compatibility_play_dialog_confirmation">
-        由于平台限制，此设备可能不受支持，需要使用 Xposed 框架。请勾选下方的复选框并输入 OK 以继续。
-    </string>
     <string name="type_ok_to_continue">输入“%s”以继续</string>
     <string name="proceed">继续</string>
     <string name="read_compatibility_requirements">我已阅读兼容性要求。</string>
@@ -250,13 +234,10 @@
     <string name="digital_assistant_on_long_press">长按唤起数字助理</string>
     <string name="digital_assistant_on_long_press_description">按住 AirPods Pro 耳机柄时唤起数字助理。</string>
     <string name="customizations_unavailable">个性化设置不可用。请至少连接一次 AirPods 后再使用。</string>
-    <string name="xposed_available">Xposed 可用</string>
-    <string name="app_enabled_in_xposed">应用已在 Xposed 中启用</string>
     <string name="subject">主题</string>
     <string name="describe_your_issue">描述你遇到的问题</string>
     <string name="optimized_charging">优化充电上限</string>
     <string name="optimized_charging_description">AirPods 可学习你的每日用量，并决定何时充电至优化上限以及何时允许完全充电。此上限根据你的每日用量调整，并可在长期内延长电池寿命。\n此设置可能对不受支持的 AirPods 或固件版本较旧的 AirPods 无效。</string>
-    <string name="enable_app_in_xposed_or_update_device">请更新你的设备，或在 Xposed 中启用 LibrePods 并重新打开应用以继续。</string>
     <string name="custom">自定义</string>
     <string name="recommended">推荐</string>
     <string name="appearance">外观</string>

@@ -56,7 +56,6 @@ import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.services.LibrePodsService
-import me.kavishdevar.librepods.utils.XposedState
 import kotlin.time.Duration.Companion.hours
 
 private lateinit var serviceConnection: ServiceConnection
@@ -64,14 +63,6 @@ private lateinit var connectionStatusReceiver: BroadcastReceiver
 //lateinit var testReviewReceiver: BroadcastReceiver
 
 class MainActivity: ComponentActivity() {
-    companion object {
-        init {
-            if (XposedState.isAvailable && XposedState.bluetoothScopeEnabled) {
-                System.loadLibrary("fluoride_hooks")
-            }
-        }
-    }
-
     val appDataRepository by lazy { (application as LibrePodsApplication).appDataRepository }
 
     override fun onCreate(savedInstanceState: Bundle?) {

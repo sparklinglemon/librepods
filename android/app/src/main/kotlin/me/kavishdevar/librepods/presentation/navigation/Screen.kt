@@ -42,11 +42,6 @@ sealed interface Screen: NavKey {
     ): DeviceScreen
 
     @Serializable
-    data class TransparencyCustomization(
-        override val macAddress: MacAddress
-    ): DeviceScreen
-
-    @Serializable
     data class HearingAid(
         override val macAddress: MacAddress
     ): DeviceScreen

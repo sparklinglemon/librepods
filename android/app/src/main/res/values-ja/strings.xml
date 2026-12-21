@@ -157,14 +157,7 @@
     <string name="set_encryption_key_description">BLEアドバタイズの復号に使用するENC_KEY値を手動で設定します</string>
     <string name="use_alternate_head_tracking_packets">代替のヘッドトラッキングパケットを使用</string>
     <string name="use_alternate_head_tracking_packets_description">ヘッドトラッキングが機能しない場合に有効にしてください。ヘッドトラッキングデータの要求・停止時に異なるデータをAirPodsへ送信します。</string>
-    <string name="act_as_an_apple_device">Appleデバイスとして振る舞う</string>
-    <string name="act_as_an_apple_device_description">マルチデバイス接続や、外部音取り込みモードのカスタマイズ（増幅、トーン、環境ノイズ除去、会話を強調、イコライザ）などのアクセシビリティ機能を有効にします。</string>
-    <string name="act_as_an_apple_device_warning">動作が不安定になる可能性があります！AirPodsには最大2台のデバイスを同時接続できます。iPadやMacなどのAppleデバイスと併用する場合は、先にAppleデバイスを接続してからAndroidを接続してください。</string>
-    <string name="reset_hook_offset">フックオフセットをリセット</string>
-    <string name="reset_hook_offset_description">現在のフックオフセットを消去し、再度セットアップを行う必要があります。続行してもよろしいですか？</string>
     <string name="reset">リセット</string>
-    <string name="hook_offset_reset_success">フックオフセットをリセットしました。セットアップ画面へ移動します...</string>
-    <string name="hook_offset_reset_failure">フックオフセットのリセットに失敗しました</string>
     <string name="irk_set_success">IRKが正常に設定されました</string>
     <string name="encryption_key_set_success">暗号化キーが正常に設定されました</string>
     <string name="irk_hex_value">IRKの16進数値</string>
@@ -173,7 +166,6 @@
     <string name="enter_enc_key_hex">16バイトのENC_KEYを16進数文字列（32文字）で入力してください:</string>
     <string name="must_be_32_hex_chars">正確に32文字の16進数である必要があります</string>
     <string name="error_converting_hex">16進数の変換エラー:</string>
-    <string name="found_offset_restart_bluetooth">Bluetoothプロセスを再起動してください</string>
     <string name="digital_assistant">デジタルアシスタント</string>
     <string name="on">オン</string>
     <string name="camera_remote">カメラリモート</string>
@@ -192,9 +184,6 @@
     <string name="att_manager_is_null_try_reconnecting">ATT Managerがnullです。再接続をお試しください。</string>
     <string name="permissions_required">アプリを使用するには以下の権限が必要です。続行するには権限を許可してください。</string>
     <string name="shake_your_head_or_nod">首を横に振るか、うなずいてください！</string>
-    <string name="root_access_required">Root権限が必要です</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">Bluetoothライブラリにフックするため、このアプリにはRoot権限が必要です</string>
-    <string name="root_access_denied">Rootアクセスが拒否されました。Root権限を許可してください。</string>
     <string name="troubleshooting_steps">トラブルシューティングの手順</string>
     <string name="hearing_test_value_instruction">聴力レベル（dBHL）の数値を入力してください</string>
     <string name="about">情報</string>
@@ -233,14 +222,9 @@
     <string name="no">いいえ</string>
     <string name="yes">はい</string>
     <string name="settings">設定</string>
-    <string name="requires_xposed">Xposedが必要</string>
     <string name="bypass_compatibility_check">互換性チェックをスキップ</string>
-    <string name="bypass_compatiblity_check_confirmation">お使いのデバイスがネイティブでサポートされているか、Xposedモジュールが有効になっていることを確認しましたか？</string>
     <string name="not_supported">非対応</string>
     <string name="name_your_own_price">（任意の金額を指定）</string>
-    <string name="compatibility_play_dialog_confirmation">
-        このデバイスはプラットフォームの制限によりサポートされていない可能性があり、Xposedフレームワークが必要です。続行するには下のチェックボックスをオンにして「OK」と入力してください。
-    </string>
     <string name="type_ok_to_continue">続行するには「%s」と入力してください</string>
     <string name="proceed">続行</string>
     <string name="read_compatibility_requirements">互換性に関する要件を読みました。</string>
@@ -250,13 +234,10 @@
     <string name="digital_assistant_on_long_press">長押しでデジタルアシスタントを起動</string>
     <string name="digital_assistant_on_long_press_description">AirPods Proのステム（軸部分）を長押ししたときにデジタルアシスタントを起動します。</string>
     <string name="customizations_unavailable">カスタマイズは利用できません。アクセスするにはAirPodsを少なくとも1回接続してください。</string>
-    <string name="xposed_available">Xposed利用可能</string>
-    <string name="app_enabled_in_xposed">Xposedでアプリが有効</string>
     <string name="subject">件名</string>
     <string name="describe_your_issue">問題の詳細を入力してください</string>
     <string name="optimized_charging">最適化された充電上限</string>
     <string name="optimized_charging_description">AirPodsが毎日の使用状況を学習し、最適化された上限まで充電するタイミングと、フル充電を許可するタイミングを判断します。この上限は日々の使用状況に適応し、長期的にバッテリーの寿命を延ばします。\n非対応のAirPodsや古いファームウェアバージョンのAirPodsでは、この設定が反映されない場合があります。</string>
-    <string name="enable_app_in_xposed_or_update_device">続行するには、デバイスをアップデートするか、XposedでLibrePodsを有効にしてからアプリを開き直してください。</string>
     <string name="custom">カスタム</string>
     <string name="recommended">推奨</string>
     <string name="appearance">外観</string>

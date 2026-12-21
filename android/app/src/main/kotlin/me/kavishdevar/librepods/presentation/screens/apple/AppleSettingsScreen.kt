@@ -72,7 +72,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.flow.debounce
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
-import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -85,7 +84,6 @@ import me.kavishdevar.librepods.presentation.components.apple.AudioSettings
 import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.apple.CallControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.ConnectionSettings
-import me.kavishdevar.librepods.presentation.components.apple.HearingHealthSettings
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
@@ -109,7 +107,6 @@ fun AppleSettingsRoute(
     navigateBack: (() -> Unit)?,
     navigateToRename: () -> Unit,
     navigateToHearingProtection: () -> Unit,
-    navigateToHearingAid: () -> Unit,
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit,
     navigateToEqualizer: () -> Unit,
@@ -148,7 +145,6 @@ fun AppleSettingsRoute(
 //            setControlCommandByte = { id, value -> viewModel.setControlCommand(id, value) },
 //            setControlCommandValue = { id, value -> viewModel.setControlCommand(id, value) },
 
-        writeATTCharacteristic = viewModel::writeATTCharacteristic,
 
         updateSettings = viewModel::updateSettings,
 
@@ -158,7 +154,6 @@ fun AppleSettingsRoute(
         navigateBack = navigateBack,
         navigateToRename = navigateToRename,
         navigateToHearingProtection = navigateToHearingProtection,
-        navigateToHearingAid = navigateToHearingAid,
         navigateToLeftLongPress = navigateToLeftLongPress,
         navigateToRightLongPress = navigateToRightLongPress,
         navigateToEqualizer = navigateToEqualizer,
@@ -185,7 +180,6 @@ fun AppleSettingsScreen(
 //        setControlCommandByte: (ControlCommandIdentifier, Byte) -> Unit,
 //        setControlCommandValue: (ControlCommandIdentifier, ByteArray) -> Unit,
 
-    writeATTCharacteristic: (ATTHandle, ByteArray) -> Unit,
 
     updateSettings: (transform: (AppleSettings) -> AppleSettings) -> Unit,
 
@@ -197,7 +191,6 @@ fun AppleSettingsScreen(
     navigateBack: (() -> Unit)?,
     navigateToRename: () -> Unit,
     navigateToHearingProtection: () -> Unit,
-    navigateToHearingAid: () -> Unit,
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit,
     navigateToEqualizer: () -> Unit,
@@ -317,22 +310,13 @@ fun AppleSettingsScreen(
             }
 
             if (!material || sound) {
-                val hasHearingAidCapability = baseCapabilities.contains(BaseCapability.HEARING_AID)
-                val hasPPECapability = baseCapabilities.contains(BaseCapability.PPE)
-
-                if (hasHearingAidCapability || hasPPECapability) {
-                    if (hasPPECapability || uiState.vendorIdHook) {
-                        item(key = "spacer_hearing_health") {
-                            Spacer(modifier = Modifier.height(24.dp))
-                        }
-                    }
+                if (BaseCapability.PPE in baseCapabilities) {
+                    item(key = "spacer_hearing_health") { Spacer(modifier = Modifier.height(24.dp)) }
                     item(key = "hearing_health") {
-                        HearingHealthSettings(
-                            hasPPECapability = hasPPECapability,
-                            hasHearingAidCapability = hasHearingAidCapability,
-                            vendorIdHook = uiState.vendorIdHook,
-                            navigateToHearingProtection = navigateToHearingProtection,
-                            navigateToHearingAid = navigateToHearingAid
+                        StyledListItem(
+                            title = stringResource(R.string.hearing_health),
+                            contentText = stringResource(R.string.hearing_protection),
+                            onClick = navigateToHearingProtection
                         )
                     }
                 }
@@ -465,7 +449,6 @@ fun AppleSettingsScreen(
                 item(key = "audio") {
                     val adaptiveVolumeCapability = baseCapabilities.contains(BaseCapability.ADAPTIVE_VOLUME)
                     val conversationAwarenessCapability = baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
-                    val loudSoundReductionCapability = baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION)
 
                     val adaptiveVolumeChecked = state.controlStates[ControlCommandIdentifier.ADAPTIVE_VOLUME_CONFIG]?.getOrNull(0) == 0x01.toByte()
                     val conversationAwarenessChecked = state.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.getOrNull(0) == 0x01.toByte()
@@ -473,7 +456,6 @@ fun AppleSettingsScreen(
                     AudioSettings(
                         adaptiveVolumeCapability = adaptiveVolumeCapability,
                         conversationAwarenessCapability = conversationAwarenessCapability,
-                        loudSoundReductionCapability = loudSoundReductionCapability,
                         customEqCapability = (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 9,
                         adaptiveVolumeChecked = adaptiveVolumeChecked,
                         onAdaptiveVolumeCheckedChange = { checked ->
@@ -489,15 +471,7 @@ fun AppleSettingsScreen(
                                 checked
                             )
                         },
-                        loudSoundReductionChecked = state.loudSoundReductionEnabled,
-                        onLoudSoundReductionCheckedChange = { checked ->
-                            writeATTCharacteristic(
-                                ATTHandle.LOUD_SOUND_REDUCTION,
-                                byteArrayOf(if (checked) 0x01.toByte() else 0x00.toByte())
-                            )
-                        },
                         navigateToEqualizer = navigateToEqualizer,
-                        vendorIdHook = uiState.vendorIdHook,
                     )
                 }
             }
@@ -669,7 +643,6 @@ fun AppleSettingsScreenPreviewApple() {
 
             setControlCommandInt = { _, _ -> },
             setControlCommandBoolean = { _, _ -> },
-            writeATTCharacteristic = { _, _ -> },
 
             updateSettings = { _ -> },
 
@@ -678,7 +651,6 @@ fun AppleSettingsScreenPreviewApple() {
             navigateBack = null,
             navigateToRename = {},
             navigateToHearingProtection = {},
-            navigateToHearingAid = {},
             navigateToLeftLongPress = {},
             navigateToRightLongPress = {},
             navigateToEqualizer = {},
@@ -709,7 +681,6 @@ fun AppleSettingsScreenPreviewMaterial() {
 
             setControlCommandInt = { _, _ -> },
             setControlCommandBoolean = { _, _ -> },
-            writeATTCharacteristic = { _, _ -> },
 
             updateSettings = { _ -> },
 
@@ -718,7 +689,6 @@ fun AppleSettingsScreenPreviewMaterial() {
             navigateBack = null,
             navigateToRename = {},
             navigateToHearingProtection = {},
-            navigateToHearingAid = {},
             navigateToLeftLongPress = {},
             navigateToRightLongPress = {},
             navigateToEqualizer = {},

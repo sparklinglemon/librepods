@@ -74,7 +74,6 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
-import me.kavishdevar.librepods.utils.XposedState
 import kotlin.system.exitProcess
 
 @Composable
@@ -205,24 +204,6 @@ fun AppSettingsScreen(
                 title = stringResource(R.string.advanced_options),
                 description = stringResource(R.string.do_not_change)
             ) {
-                if (XposedState.isAvailable && XposedState.bluetoothScopeEnabled) {
-                    val restartBluetoothText =
-                        stringResource(R.string.found_offset_restart_bluetooth)
-                    styledToggle(
-                        label = stringResource(R.string.act_as_an_apple_device) + " (${
-                            stringResource(
-                                R.string.requires_xposed
-                            )
-                        })",
-                        description = stringResource(R.string.act_as_an_apple_device_description),
-                        checked = state.vendorIdHook,
-                        onCheckedChange = { checked ->
-                            Toast.makeText(context, restartBluetoothText, Toast.LENGTH_SHORT).show()
-                            viewModel.setVendorIdHook(checked)
-                        }
-                    )
-                }
-
                 styledListItem(
                     contentText = stringResource(R.string.ble_settings),
                     orientation = StyledListItemOrientation.Vertical,
@@ -470,7 +451,6 @@ fun AppSettingsScreen(
                                    "\nMODEL: ${Build.MODEL} (${Build.PRODUCT})" +
                                    "\nDISPLAY_VERSION: ${Build.DISPLAY}" +
                                    "\nID: ${Build.ID} (SDK ${Build.VERSION.SDK_INT_FULL})" +
-                                   "\nXposed enabled/active: ${XposedState.isAvailable}/${XposedState.bluetoothScopeEnabled}" +
                                    "\n\nApp details:" +
                                    "\nVERSION: ${BuildConfig.VERSION_NAME}" +
                                    "\nVERSION_CODE: ${BuildConfig.VERSION_CODE}" +

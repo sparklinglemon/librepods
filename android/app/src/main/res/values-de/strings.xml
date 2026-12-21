@@ -151,14 +151,7 @@
     <string name="set_encryption_key_description">Den ENC_KEY manuell festlegen, der zur Entschlüsselung von BLE-Advertisements verwendet wird</string>
     <string name="use_alternate_head_tracking_packets">Alternative Head-Tracking-Pakete verwenden</string>
     <string name="use_alternate_head_tracking_packets_description">Aktiviere das, wenn Head-Tracking bei dir nicht funktioniert. Es werden andere Daten an die AirPods gesendet, um Head-Tracking-Daten anzufordern oder zu stoppen.</string>
-    <string name="act_as_an_apple_device">Als Apple-Gerät ausgeben</string>
-    <string name="act_as_an_apple_device_description">Aktiviert die Mehrgeräte-Verbindung und Bedienungshilfen wie das Anpassen des Transparenzmodus (Verstärkung, Klang, Umgebungsgeräusch-Reduzierung, Gesprächsverstärker und EQ)</string>
-    <string name="act_as_an_apple_device_warning">Möglicherweise instabil! Mit deinen AirPods können maximal zwei Geräte gleichzeitig verbunden sein. Wenn du sie mit einem Apple-Gerät wie einem iPad oder Mac verwendest, verbinde bitte zuerst dieses Gerät und danach dein Android.</string>
-    <string name="reset_hook_offset">Hook-Offset zurücksetzen</string>
-    <string name="reset_hook_offset_description">Damit wird der aktuelle Hook-Offset entfernt und du musst den Einrichtungsprozess erneut durchlaufen. Sicher, dass du fortfahren möchtest?</string>
     <string name="reset">Zurücksetzen</string>
-    <string name="hook_offset_reset_success">Hook-Offset wurde zurückgesetzt. Weiterleitung zur Einrichtung …</string>
-    <string name="hook_offset_reset_failure">Hook-Offset konnte nicht zurückgesetzt werden</string>
     <string name="irk_set_success">IRK wurde erfolgreich festgelegt</string>
     <string name="encryption_key_set_success">Verschlüsselungsschlüssel wurde erfolgreich festgelegt</string>
     <string name="irk_hex_value">IRK als Hex-Wert</string>
@@ -167,7 +160,6 @@
     <string name="enter_enc_key_hex">16-Byte-ENC_KEY als Hex-Zeichenkette eingeben (32 Zeichen):</string>
     <string name="must_be_32_hex_chars">Muss genau 32 Hex-Zeichen lang sein</string>
     <string name="error_converting_hex">Fehler beim Konvertieren von Hex:</string>
-    <string name="found_offset_restart_bluetooth">Bitte den Bluetooth-Prozess neu starten</string>
     <string name="digital_assistant">Sprachassistent</string>
     <string name="on">An</string>
     <string name="camera_remote">Kamera-Auslöser</string>
@@ -186,9 +178,6 @@
     <string name="att_manager_is_null_try_reconnecting">ATT-Manager ist null. Bitte erneut verbinden.</string>
     <string name="permissions_required">Die folgenden Berechtigungen werden für die App benötigt. Bitte erteile sie, um fortzufahren.</string>
     <string name="shake_your_head_or_nod">Schüttle den Kopf oder nicke!</string>
-    <string name="root_access_required">Root-Zugriff erforderlich</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">Diese App benötigt Root-Zugriff, um sich in die Bluetooth-Bibliothek einzuhängen</string>
-    <string name="root_access_denied">Root-Zugriff wurde verweigert. Bitte erteile Root-Berechtigungen.</string>
     <string name="troubleshooting_steps">Schritte zur Fehlerbehebung</string>
     <string name="hearing_test_value_instruction">Bitte gib die Hörverlust-Werte in dB HL ein</string>
     <string name="about">Info</string>
@@ -227,14 +216,9 @@
     <string name="no">Nein</string>
     <string name="yes">Ja</string>
     <string name="settings">Einstellungen</string>
-    <string name="requires_xposed">Xposed erforderlich</string>
     <string name="bypass_compatibility_check">Kompatibilitätsprüfung umgehen</string>
-    <string name="bypass_compatiblity_check_confirmation">Sicher, dass dein Gerät nativ unterstützt wird oder dass du das Xposed-Modul aktiviert hast?</string>
     <string name="not_supported">Nicht unterstützt</string>
     <string name="name_your_own_price">(Wähle deinen eigenen Preis)</string>
-    <string name="compatibility_play_dialog_confirmation">
-        Dieses Gerät wird möglicherweise aufgrund von Plattformbeschränkungen nicht unterstützt und benötigt ein Xposed-Framework. Setze unten den Haken und tippe OK ein, um fortzufahren.
-    </string>
     <string name="type_ok_to_continue">Tippe „%s“ ein, um fortzufahren</string>
     <string name="proceed">Fortfahren</string>
     <string name="read_compatibility_requirements">Ich habe die Kompatibilitätsanforderungen gelesen.</string>
@@ -244,8 +228,6 @@
     <string name="digital_assistant_on_long_press">Sprachassistent bei langem Drücken</string>
     <string name="digital_assistant_on_long_press_description">Sprachassistent durch langes Drücken auf den Stiel der AirPods Pro aufrufen.</string>
     <string name="customizations_unavailable">Anpassungen nicht verfügbar. Verbinde deine AirPods mindestens einmal, um darauf zuzugreifen.</string>
-    <string name="xposed_available">Xposed verfügbar</string>
-    <string name="app_enabled_in_xposed">App in Xposed aktiviert</string>
     <string name="subject">Betreff</string>
     <string name="describe_your_issue">Beschreibe dein Problem</string>
 </resources>

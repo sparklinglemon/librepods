@@ -151,14 +151,7 @@
     <string name="set_encryption_key_description">Вручну встановити значення ENC_KEY, що використовується для розшифровки оголошень BLE</string>
     <string name="use_alternate_head_tracking_packets">Використовувати альтернативні пакети відстеження голови</string>
     <string name="use_alternate_head_tracking_packets_description">Ввімкніть це, якщо відстеження голови не працює у вас. Це надсилає різні дані до AirPods для запиту/зупинки даних відстеження голови.</string>
-    <string name="act_as_an_apple_device">Діяти як пристрій Apple</string>
-    <string name="act_as_an_apple_device_description">Увімкнює багатопристроєву з\'єднаність та функції доступності, такі як налаштування режиму проникності (підсилення, тон, зменшення навколишнього шуму, підсилення розмови та еквалайзер)</string>
-    <string name="act_as_an_apple_device_warning">Може бути нестабільним!! Максимум два пристрої можуть бути підключені до ваших AirPods. Якщо ви використовуєте з пристроєм Apple, таким як iPad або Mac, то спочатку підключіть цей пристрій, а потім ваш Android.</string>
-    <string name="reset_hook_offset">Скинути Зміщення Хука</string>
-    <string name="reset_hook_offset_description">Це очистить поточне зміщення хука та потребуватиме повторного налаштування. Ви впевнені, що хочете продовжити?</string>
     <string name="reset">Скинути</string>
-    <string name="hook_offset_reset_success">Зміщення хука було скинуто. Перенаправлення до налаштування...</string>
-    <string name="hook_offset_reset_failure">Не вдалося скинути зміщення хука</string>
     <string name="irk_set_success">IRK було успішно встановлено</string>
     <string name="encryption_key_set_success">Ключ шифрування було успішно встановлено</string>
     <string name="irk_hex_value">Шістнадцяткове Значення IRK</string>
@@ -167,7 +160,6 @@
     <string name="enter_enc_key_hex">Введіть 16-байтовий ENC_KEY як шістнадцятковий рядок (32 символи):</string>
     <string name="must_be_32_hex_chars">Має бути точно 32 шістнадцяткових символи</string>
     <string name="error_converting_hex">Помилка перетворення шістнадцяткового числа:</string>
-    <string name="found_offset_restart_bluetooth">Знайдено зміщення, будь ласка, перезапустіть Bluetooth</string>
     <string name="digital_assistant">Цифровий Асистент</string>
     <string name="on">Увімкнено</string>
     <string name="camera_remote">Дистанційне Управління Камерою</string>
@@ -186,9 +178,6 @@
     <string name="att_manager_is_null_try_reconnecting">Менеджер АТТ відсутній, спробуйте перепідключитися.</string>
     <string name="permissions_required">Для використання додатку потрібні наступні дозволи. Будь ласка, надайте їх, щоб продовжити.</string>
     <string name="shake_your_head_or_nod">Похитайте головою або кивніть!</string>
-    <string name="root_access_required">Потрібен Root-доступ</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">Цей додаток потребує root-доступу, щоб підключитися до бібліотеки Bluetooth</string>
-    <string name="root_access_denied">Root-доступ було відмовлено. Будь ласка, надайте root-дозволи.</string>
     <string name="troubleshooting_steps">Кроки Усунення Несправностей</string>
     <string name="hearing_test_value_instruction">Будь ласка, введіть значення втрат у дБНС</string>
     <string name="about">Про додаток</string>

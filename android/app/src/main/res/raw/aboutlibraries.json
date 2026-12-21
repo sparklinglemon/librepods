@@ -4484,28 +4484,6 @@
             "licenses": [
                 "Apache-2.0"
             ]
-        },
-        {
-            "uniqueId": "org.lsposed.hiddenapibypass:hiddenapibypass",
-            "funding": [
-                
-            ],
-            "developers": [
-                {
-                    "name": "LSPosed"
-                }
-            ],
-            "artifactVersion": "6.1",
-            "description": "Bypass restrictions on non-SDK interfaces",
-            "scm": {
-                "connection": "scm:git:https://github.com/LSPosed/AndroidHiddenApiBypass.git",
-                "url": "https://github.com/LSPosed/AndroidHiddenApiBypass"
-            },
-            "name": "Android Hidden Api Bypass",
-            "website": "https://github.com/LSPosed/AndroidHiddenApiBypass",
-            "licenses": [
-                "Apache-2.0"
-            ]
         }
     ],
     "licenses": {

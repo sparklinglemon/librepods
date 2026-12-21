@@ -34,7 +34,6 @@ import me.kavishdevar.librepods.presentation.screens.apple.OverlaySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.ProxConnectSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RecordingScreenRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RenameScreen
-import me.kavishdevar.librepods.presentation.screens.apple.TransparencySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.UpdateHearingTestRoute
 import me.kavishdevar.librepods.presentation.screens.apple.VersionScreen
 import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
@@ -144,7 +143,6 @@ fun RenderScreenContent(
                 navigateBack = navigateBack,
                 navigateToRename = { navigate(Screen.Rename(screen.macAddress)) },
                 navigateToHearingProtection = { navigate(Screen.HearingProtection(screen.macAddress)) },
-                navigateToHearingAid = { navigate(Screen.HearingAid(screen.macAddress)) },
                 navigateToLeftLongPress = { navigate(Screen.LongPress(screen.macAddress, left)) },
                 navigateToRightLongPress = { navigate(Screen.LongPress(screen.macAddress, right)) },
                 navigateToEqualizer = { navigate(Screen.Equalizer(screen.macAddress)) },
@@ -217,22 +215,6 @@ fun RenderScreenContent(
             )
 
             AccessibilitySettingsScreen(
-                viewModel = appleViewModel,
-                navigateBack = navigateBack,
-                navigateToTransparencyCustomization = {
-                    navigate(Screen.TransparencyCustomization(screen.macAddress))
-                }
-            )
-        }
-
-        is Screen.TransparencyCustomization -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
-            TransparencySettingsScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
             )

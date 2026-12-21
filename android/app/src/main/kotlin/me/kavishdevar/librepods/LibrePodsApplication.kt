@@ -3,12 +3,7 @@ package me.kavishdevar.librepods
 import android.app.Application
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room3.Room
-import io.github.libxposed.service.XposedService
-import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,10 +20,8 @@ import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
 import me.kavishdevar.librepods.repository.WidgetConfigRepository
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
-import me.kavishdevar.librepods.utils.XposedServiceHolder
-import me.kavishdevar.librepods.utils.XposedState
 
-class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener, DefaultLifecycleObserver {
+class LibrePodsApplication: Application() {
     var nearbyDiagnostics = NearbyDiagnostics()
 
     lateinit var database: LibrePodsDatabase
@@ -67,8 +60,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
             "librepods.db"
         ).build()
 
-        XposedServiceHelper.registerListener(this)
-
         runBlocking(Dispatchers.IO) {
             appDataRepository.awaitInitialized()
         }
@@ -91,27 +82,9 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
             }
         }
 
-        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
-
         GestureFeedback.init(this)
 
-        super<Application>.onCreate()
+        super.onCreate()
 
-    }
-
-    override fun onResume(owner: LifecycleOwner) {
-        XposedState.isAvailable = XposedServiceHolder.service != null
-        XposedState.bluetoothScopeEnabled = XposedServiceHolder.service?.scope?.contains("com.google.android.bluetooth") == true || XposedServiceHolder.service?.scope?.contains("com.android.bluetooth") == true
-    }
-
-    override fun onServiceBind(service: XposedService) {
-        XposedServiceHolder.service = service
-        XposedState.isAvailable = true
-        XposedState.bluetoothScopeEnabled = XposedServiceHolder.service?.scope?.contains("com.google.android.bluetooth") == true || XposedServiceHolder.service?.scope?.contains("com.android.bluetooth") == true
-    }
-
-    override fun onServiceDied(p0: XposedService) {
-        XposedServiceHolder.service = null
-        XposedState.isAvailable = false
     }
 }

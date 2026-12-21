@@ -37,7 +37,6 @@ import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
-import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.database.app.AppStateEntity
 import me.kavishdevar.librepods.repository.AppDataRepository
@@ -54,7 +53,6 @@ data class AppleUiState(
     val appState: AppStateEntity = AppStateEntity(),
     val appSettings: AppSettingsEntity = AppSettingsEntity(),
 
-    val vendorIdHook: Boolean = false,
     val recordings: List<Recording> = emptyList(),
 
     val heartRateSamples: List<HeartRateSample> = emptyList(),
@@ -112,10 +110,6 @@ class AppleViewModel(
             state = state,
             settings = settings,
             metadata = metadata,
-            vendorIdHook = XposedRemotePrefProvider.create().getBoolean(
-                "vendor_id_hook",
-                false
-            ), // TODO: make this a Flow (even if it means polling every few seconds?)
             heartRateRange = heartRateRange,
             heartRateSamples = heartRateSamples,
             appState = appState,
@@ -128,8 +122,6 @@ class AppleViewModel(
             state = device.state.value,
             settings = device.settings.value,
             metadata = device.metadata.value,
-            vendorIdHook = XposedRemotePrefProvider.create()
-                .getBoolean("vendor_id_hook", false)
         )
     )
 

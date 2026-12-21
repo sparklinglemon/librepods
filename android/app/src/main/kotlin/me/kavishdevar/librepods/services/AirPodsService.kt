@@ -109,7 +109,6 @@ package me.kavishdevar.librepods.services
 //import me.kavishdevar.librepods.data.BatteryStatus
 //import me.kavishdevar.librepods.data.CustomEq
 //import me.kavishdevar.librepods.data.StemAction
-//import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 //import me.kavishdevar.librepods.core.data.audio.MicrophoneFrame
 //import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 //import me.kavishdevar.librepods.data.isHeadTrackingData
@@ -1825,7 +1824,6 @@ package me.kavishdevar.librepods.services
 //    @OptIn(ExperimentalMaterial3Api::class)
 //    private fun showSocketConnectionFailureNotification(errorMessage: String) {
 //        return // something causes too many notifications. turning off for now
-//        if (BuildConfig.FLAVOR != "xposed") {
 //            Log.w(
 //                TAG,
 //                "Not showing BluetoothConnectionManager.aacpSocket? error notification to user, the service shouldn't be running if it isn't supported."
@@ -2509,7 +2507,6 @@ package me.kavishdevar.librepods.services
 //            TAG, "owns connection: $ownsConnection"
 //        )
 //        if (BluetoothConnectionManager.aacpSocket?.isConnected == true) {
-//            if (!XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false) || ownsConnection == 0) {
 //                Log.d(TAG, "not taking over, vendorid is probably not set to apple")
 //                return
 //            }
@@ -2688,8 +2685,6 @@ package me.kavishdevar.librepods.services
 //                    try {
 //                        socket.connect()
 //                        this@AirPodsService.device = device
-//                        val xposedRemotePref = XposedRemotePrefProvider.create()
-//                        val attSocket = if (xposedRemotePref.getBoolean("vendor_id_hook", false)) {
 //                            createBluetoothSocket(
 //                                adapter,
 //                                device,

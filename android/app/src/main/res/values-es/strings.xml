@@ -151,14 +151,7 @@
     <string name="set_encryption_key_description">Configurar manualmente valor ENC_KEY utilizado para descifrar BLE cifrado.</string>
     <string name="use_alternate_head_tracking_packets">Utilizar paquetes head tracking alternativos</string>
     <string name="use_alternate_head_tracking_packets_description">Activar si head tracking no funciona. Esto enviará datos distintos a AirPods para solicitar/detener datos head tracking.</string>
-    <string name="act_as_an_apple_device">Actuar como dispositivo Apple</string>
-    <string name="act_as_an_apple_device_description">Activa conectividad multidispositivo y funciones de Accesibilidad como modo transparencia personalizado (amplificación, tono, reducción de ruido ambiente, potenciador de conversaciones, y EQ).</string>
-    <string name="act_as_an_apple_device_warning">¡Puede ser inestable! Se puede conectar como máximo dos dispositivos a tus AirPods. Si estás utilizando un dispositivo de Apple, como un iPad o Mac, por favor conéctalo antes y posteriormente conecta tu dispositivo Android.</string>
-    <string name="reset_hook_offset">Restablecer Hook Offset</string>
-    <string name="reset_hook_offset_description">Esto elimina el hook offset actual y requiere volver a realizar la configuración inicial. ¿Estás seguro que quieres continuar?</string>
     <string name="reset">Restablecer</string>
-    <string name="hook_offset_reset_success">Hook offset restablecido. Redirigiendo a configuración inicial...</string>
-    <string name="hook_offset_reset_failure">Error al restablecer hook offset</string>
     <string name="irk_set_success">IRK ha sido establecido</string>
     <string name="encryption_key_set_success">Clave de cifrado establecida</string>
     <string name="irk_hex_value">Valor IRK Hex</string>
@@ -167,7 +160,6 @@
     <string name="enter_enc_key_hex">Introducir 16-byte ENC_KEY como formato hexadecimal (32 caracteres):</string>
     <string name="must_be_32_hex_chars">Debe tener exactamente 32 caracteres hexadecimales</string>
     <string name="error_converting_hex">Error convirtiendo hex:</string>
-    <string name="found_offset_restart_bluetooth">Por favor, reinicie el proceso Bluetooth</string>
     <string name="digital_assistant">Asistente Digital</string>
     <string name="on">Activado</string>
     <string name="camera_remote">Control Remoto de Cámara</string>
@@ -186,9 +178,6 @@
     <string name="att_manager_is_null_try_reconnecting">ATT Manager es nulo. Intente reconectar.</string>
     <string name="permissions_required">Se requieren los siguientes permisos para utilizar la aplicación. Por favor, autorícelos para continuar.</string>
     <string name="shake_your_head_or_nod">¡Mueve la cabeza o asiente!</string>
-    <string name="root_access_required">Se requiere acceso root</string>
-    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">Esta aplicación necesita acceso root para conectarse a la biblioteca Bluetooth</string>
-    <string name="root_access_denied">Se ha denegado el acceso root. Por favor, conceda permisos root.</string>
     <string name="troubleshooting_steps">Pasos para la resolución de problemas</string>
     <string name="hearing_test_value_instruction">Introduzca los valores de pérdida en dbHL.</string>
     <string name="about">Acerca de</string>
