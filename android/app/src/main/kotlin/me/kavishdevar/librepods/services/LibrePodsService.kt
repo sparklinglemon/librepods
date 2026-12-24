@@ -8,6 +8,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothProfile
+import me.kavishdevar.librepods.data.app.ConnectionFeedback
+import me.kavishdevar.librepods.data.app.feedback
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -293,6 +297,7 @@ class LibrePodsService: Service() {
         diagnostics.matchesPairedDevice = bleManager::matchesPairedDevice
         (application as LibrePodsApplication).nearbyDiagnostics = diagnostics
 
+        connectionAlerts = ConnectionAlerts(this)
         observeAppSettings()
 
         registerBluetoothReceivers()
@@ -375,6 +380,7 @@ class LibrePodsService: Service() {
 
     override fun onDestroy() {
         unregisterBluetoothReceivers()
+        connectionAlerts.clear()
         registeredTelephonyManager?.unregisterTelephonyCallback(telephonyCallback)
         registeredTelephonyManager = null
         MediaController.release()
@@ -451,6 +457,7 @@ class LibrePodsService: Service() {
 
     private fun onDeviceDisconnected(mac: MacAddress) {
         Log.i(TAG, "Device disconnected: $mac")
+        connectionAlerts.disconnect(mac.value)
         val device = devices.value[mac]?: return
         device.disconnect()
         updateDeviceNotification(device = device)
@@ -469,6 +476,8 @@ class LibrePodsService: Service() {
         }
     }
 
+    private lateinit var connectionAlerts: ConnectionAlerts
+
     private val bluetoothReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(context: Context?, intent: Intent) {
@@ -476,6 +485,8 @@ class LibrePodsService: Service() {
                 BluetoothAdapter.ACTION_STATE_CHANGED, Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF -> {
                     if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
                         loadDevices()
+                    } else if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_OFF) {
+                        connectionAlerts.clear()
                     }
                     updateBleScan()
                     return
@@ -489,6 +500,21 @@ class LibrePodsService: Service() {
 
             if (bluetoothDevice != null) {
                 when (action) {
+                    BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
+                        val address = MacAddress(bluetoothDevice.address)
+                        when (intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)) {
+                            BluetoothProfile.STATE_CONNECTED -> {
+                                val device = devices.value[address] as? AppleDevice ?: return
+                                cancelNearbyNotification(address)
+                                connectionAlerts.connect(
+                                    device,
+                                    intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1) == BluetoothProfile.STATE_CONNECTED,
+                                    appDataRepository.settings.value.accessibilitySettings.feedback == ConnectionFeedback.SYSTEM
+                                )
+                            }
+                            BluetoothProfile.STATE_DISCONNECTED -> connectionAlerts.disconnect(address.value)
+                        }
+                    }
                     BluetoothDevice.ACTION_ACL_CONNECTED -> {
                         if (bluetoothDevice.uuids == null) {
                             bluetoothDevice.fetchUuidsWithSdp()
@@ -512,6 +538,7 @@ class LibrePodsService: Service() {
     fun registerBluetoothReceivers() {
         val intentFilter = IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction("android.bluetooth.device.action.ACL_CONNECTED")
@@ -671,7 +698,8 @@ class LibrePodsService: Service() {
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             },
             cardAllowed = {
-                device.settings.value.showBottomSheetPopup && !proximityCardWindow.isVisible &&
+                appDataRepository.settings.value.accessibilitySettings.feedback == ConnectionFeedback.POPUPS &&
+                    device.settings.value.showBottomSheetPopup && !proximityCardWindow.isVisible &&
                     getSystemService(PowerManager::class.java).isInteractive &&
                     (proximityCardWindow.usingAccessibilityService || Settings.canDrawOverlays(this)) &&
                     (!settings.requireBothBudsInCase ||
@@ -754,6 +782,7 @@ class LibrePodsService: Service() {
     fun observeAppSettings(): Job = serviceCoroutineScope.launch(Dispatchers.Main) {
         var hidden = appDataRepository.settings.value.accessibilitySettings.hiddenMode
         appDataRepository.settings.collect { settings ->
+            if (settings.accessibilitySettings.feedback != ConnectionFeedback.SYSTEM) connectionAlerts.cancel()
             if (settings.accessibilitySettings.hiddenMode != hidden) {
                 hidden = settings.accessibilitySettings.hiddenMode
                 val connected = devices.value.values.filter { it.connectionState.value == ConnectionState.CONNECTED }
@@ -1097,6 +1126,7 @@ class LibrePodsService: Service() {
         reversed: Boolean = false,
         otherDeviceName: String? = null
     ) {
+        if (appDataRepository.settings.value.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) return
         Log.d(TAG, "Showing island window")
 
         val state = device.state.value

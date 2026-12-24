@@ -50,10 +50,10 @@ fun OverlaySettingsRoute(
         navigateBack = navigateBack,
         navigateToAppSettings = navigateToAppSettings,
         islandEnabled = uiState.settings.showIslandPopup,
-        onIslandEnabledChanged = {
+        onIslandEnabledChanged = { enabled ->
             viewModel.updateSettings {
                 it.copy(
-                    showIslandPopup = it.showIslandPopup
+                    showIslandPopup = enabled
                 )
             }
         },

@@ -20,6 +20,8 @@ package me.kavishdevar.librepods.presentation.overlays
 
 import me.kavishdevar.librepods.data.app.visibleModes
 import me.kavishdevar.librepods.data.app.ListeningOption
+import me.kavishdevar.librepods.data.app.ConnectionFeedback
+import me.kavishdevar.librepods.data.app.feedback
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -116,6 +118,7 @@ class IslandWindow(
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
+        if (appSettings.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) return
 
         updateWindowParams(islandState)
 
@@ -147,6 +150,13 @@ class IslandWindow(
 
         this.appSettings = appSettings
         this.currentAppSettings = appSettings
+        if (appSettings.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) {
+            if (composeView != null) {
+                close()
+                cleanupAndRemoveView()
+            }
+            return
+        }
 
         updateWindowParams(islandState)
     }
@@ -196,6 +206,8 @@ class IslandWindow(
             }
             return
         }
+
+        if (appSettings.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) return
 
         Log.d("IslandWindow", "Showing island window: accessibility = $usingAccessibilityService")
 

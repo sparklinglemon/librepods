@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.presentation.screens.settings
 
+import me.kavishdevar.librepods.data.app.ConnectionFeedback
+import me.kavishdevar.librepods.data.app.feedback
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -117,6 +120,10 @@ fun AppSettingsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            ConnectionPreferences(state.settings.accessibilitySettings.feedback) { mode ->
+                viewModel.updateSettings { it.copy(accessibilitySettings = it.accessibilitySettings.copy(connectionFeedback = mode)) }
+            }
+            Spacer(Modifier.height(16.dp))
             ModePreferences(state.settings.accessibilitySettings) { hidden ->
                 viewModel.updateSettings { it.copy(accessibilitySettings = it.accessibilitySettings.copy(hiddenMode = hidden)) }
             }
@@ -173,7 +180,7 @@ fun AppSettingsScreen(
                 onClick = navigateToAppAccessibilityScreen
             )
 
-            if (state.state.hasConnectedToAACP) {
+            if (state.state.hasConnectedToAACP && state.settings.accessibilitySettings.feedback == ConnectionFeedback.POPUPS) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 StyledListItem(

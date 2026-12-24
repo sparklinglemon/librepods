@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.repository
 
+import me.kavishdevar.librepods.data.app.ConnectionFeedback
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,11 +41,22 @@ class AppDataRepository(
 
     init {
         scope.launch {
-            _settings.value = settingsDao.get() ?: AppSettingsEntity()
-            _state.value = stateDao.get() ?: AppStateEntity()
+            val saved = settingsDao.get()
+            val state = stateDao.get()
+            _state.value = state ?: AppStateEntity()
+            val current = saved ?: AppSettingsEntity()
+            _settings.value = if (current.accessibilitySettings.connectionFeedback == null) {
+                val mode = ConnectionFeedback.migrate(saved != null || state != null, appleDao.getAll().map {
+                    it.settings.showIslandPopup to it.settings.showBottomSheetPopup
+                })
+                current.withFeedback(mode).also { settingsDao.upsert(it) }
+            } else current
             initialized.complete(Unit)
         }
     }
+
+    private fun AppSettingsEntity.withFeedback(mode: ConnectionFeedback) =
+        copy(accessibilitySettings = accessibilitySettings.copy(connectionFeedback = mode))
 
     fun updateSettings(
         transform: (AppSettingsEntity) -> AppSettingsEntity
@@ -66,8 +78,13 @@ class AppDataRepository(
 
     suspend fun restore(backup: SettingsBackup, devices: List<AppleDevice>) {
         settingsLock.withLock {
-            appleDao.restoreSettings(backup.app, backup.devices)
-            _settings.value = backup.app
+            val app = if (backup.app.accessibilitySettings.connectionFeedback == null) {
+                backup.app.withFeedback(ConnectionFeedback.migrate(true, backup.devices.values.map {
+                    it.showIslandPopup to it.showBottomSheetPopup
+                }))
+            } else backup.app
+            appleDao.restoreSettings(app, backup.devices)
+            _settings.value = app
             devices.forEach { device ->
                 backup.devices[device.macAddress]?.let { restored ->
                     device.updateSettings { restored }
@@ -89,6 +106,6 @@ class AppDataRepository(
     }
 
     fun resetAppSettings() {
-        updateSettings { AppSettingsEntity() }
+        updateSettings { AppSettingsEntity().withFeedback(ConnectionFeedback.SYSTEM) }
     }
 }

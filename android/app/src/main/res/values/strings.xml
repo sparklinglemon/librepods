@@ -463,4 +463,14 @@
     <string name="lp_status_widget_description">Battery rings for each earbud and the case.</string>
     <string name="lp_not_connected">Not connected</string>
     <string name="lp_battery_level">%1$s %2$d%%</string>
+    <string name="connection_feedback">Connection feedback</string>
+    <string name="connection_alerts">Connection alerts</string>
+    <string name="connection_system">System notification</string>
+    <string name="connection_popups">Popups</string>
+    <string name="connection_help">Show a brief notification when media audio connects, use the island and case popup, or turn both off. Nearby connect requests stay available.</string>
+    <string name="connection_blocked">Allow connection alerts in notification settings</string>
+    <string name="connection_overlay_access">Allow popups over other apps</string>
+    <string name="connection_private">Headphones connected</string>
+    <string name="connection_title">%1$s connected</string>
+    <string name="connection_reading">%1$s %2$s</string>
 </resources>

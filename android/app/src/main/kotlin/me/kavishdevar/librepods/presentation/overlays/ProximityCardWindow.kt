@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.overlays
 
+import me.kavishdevar.librepods.data.app.ConnectionFeedback
+import me.kavishdevar.librepods.data.app.feedback
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -85,6 +87,7 @@ class ProximityCardWindow(
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
+        if (appSettings.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) return
 
         updateWindowParams()
 
@@ -118,6 +121,13 @@ class ProximityCardWindow(
 
         this.appSettings = appSettings
         this.currentAppSettings = appSettings
+        if (appSettings.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) {
+            if (composeView != null) {
+                close()
+                cleanupAndRemoveView()
+            }
+            return
+        }
 
         updateWindowParams()
     }
@@ -138,6 +148,8 @@ class ProximityCardWindow(
             }
             return
         }
+
+        if (appSettings.accessibilitySettings.feedback != ConnectionFeedback.POPUPS) return
 
         this.owner = owner
         this.name = name
