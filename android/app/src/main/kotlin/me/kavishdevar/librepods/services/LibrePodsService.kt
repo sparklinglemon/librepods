@@ -336,6 +336,7 @@ class LibrePodsService: Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent != null) {
             when (intent.action) {
+                ConnectionAlerts.UNPIN -> connectionAlerts.unpin(intent.identifier)
                 LibrePodsIntents.ACTION_REFRESH_WIDGETS -> updateStatusWidget()
                 LibrePodsIntents.ACTION_CONNECT -> {
                     val target = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)
@@ -509,7 +510,7 @@ class LibrePodsService: Service() {
                                 connectionAlerts.connect(
                                     device,
                                     intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1) == BluetoothProfile.STATE_CONNECTED,
-                                    appDataRepository.settings.value.accessibilitySettings.feedback == ConnectionFeedback.SYSTEM
+                                    appDataRepository.settings.value.accessibilitySettings.feedback.forSdk(Build.VERSION.SDK_INT)
                                 )
                             }
                             BluetoothProfile.STATE_DISCONNECTED -> connectionAlerts.disconnect(address.value)
@@ -781,8 +782,12 @@ class LibrePodsService: Service() {
 
     fun observeAppSettings(): Job = serviceCoroutineScope.launch(Dispatchers.Main) {
         var hidden = appDataRepository.settings.value.accessibilitySettings.hiddenMode
+        var feedback = appDataRepository.settings.value.accessibilitySettings.feedback
         appDataRepository.settings.collect { settings ->
-            if (settings.accessibilitySettings.feedback != ConnectionFeedback.SYSTEM) connectionAlerts.cancel()
+            if (settings.accessibilitySettings.feedback != feedback) {
+                feedback = settings.accessibilitySettings.feedback
+                connectionAlerts.cancel()
+            }
             if (settings.accessibilitySettings.hiddenMode != hidden) {
                 hidden = settings.accessibilitySettings.hiddenMode
                 val connected = devices.value.values.filter { it.connectionState.value == ConnectionState.CONNECTED }
@@ -877,6 +882,7 @@ class LibrePodsService: Service() {
 
                     DeviceRecency.rememberCharge(this@LibrePodsService, device.macAddress, state.battery)
                     withContext(Dispatchers.Main) {
+                        connectionAlerts.refresh(device)
                         if (proximityCardWindow.owner == device.macAddress) {
                             proximityCardWindow.updateBatteries(state.battery)
                         }
@@ -1082,6 +1088,7 @@ class LibrePodsService: Service() {
 
                     appleRepository.saveMetadata(device.macAddress, metadata)
 
+                    withContext(Dispatchers.Main) { connectionAlerts.refresh(device) }
                     setAppleBluetoothMetadata(device)
 
                     val notificationManager = getSystemService(NotificationManager::class.java)

@@ -20,7 +20,6 @@ package me.kavishdevar.librepods.presentation.activities
 
 //import dagger.hilt.android.AndroidEntryPoint
 import android.app.Activity
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -43,11 +42,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.google.android.play.core.review.ReviewManagerFactory
-import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.data.app.Design
@@ -57,10 +56,6 @@ import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.services.LibrePodsService
 import kotlin.time.Duration.Companion.hours
-
-private lateinit var serviceConnection: ServiceConnection
-private lateinit var connectionStatusReceiver: BroadcastReceiver
-//lateinit var testReviewReceiver: BroadcastReceiver
 
 class MainActivity: ComponentActivity() {
     val appDataRepository by lazy { (application as LibrePodsApplication).appDataRepository }
@@ -127,22 +122,6 @@ class MainActivity: ComponentActivity() {
             }
         }
     }
-
-    override fun onDestroy() {
-        if (::serviceConnection.isInitialized) try {
-            unbindService(serviceConnection)
-            Log.d("MainActivity", "Unbound service")
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Error while unbinding service: $e")
-        }
-        if (::connectionStatusReceiver.isInitialized) try {
-            unregisterReceiver(connectionStatusReceiver)
-            Log.d("MainActivity", "Unregistered receiver")
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Error while unregistering receiver: $e")
-        }
-        super.onDestroy()
-    }
 }
 
 @Composable
@@ -183,11 +162,11 @@ fun Main() {
 
     val releaseNotesShown = lastVersionShown == currentVersion
 
-    // Start with the bound service's current snapshot before launch navigation runs.
-    val devicesState = key(librepodsService.value) {
-        val devices = remember { librepodsService.value?.devices ?: MutableStateFlow(emptyMap()) }
-        devices.collectAsState()
-    }
+    // Read the new service's current snapshot synchronously for launch navigation.
+    // Retained NavEntries must keep observing the same State across binds.
+    val service = librepodsService.value
+    val devices = key(service) { service?.devices?.collectAsState()?.value.orEmpty() }
+    val devicesState = rememberUpdatedState(devices)
 
     DisposableEffect(onboardingComplete) {
         if (!onboardingComplete) {
@@ -222,27 +201,6 @@ fun Main() {
         }
     }
 
-    fun bindService() {
-        context.startForegroundService(Intent(context, LibrePodsService::class.java))
-        serviceConnection = object: ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                val binder = service as LibrePodsService.LocalBinder
-                val service = binder.getService()
-                librepodsService.value = service
-            }
-
-            override fun onServiceDisconnected(name: ComponentName?) {
-                librepodsService.value = null
-            }
-        }
-
-        context.bindService(
-            Intent(context, LibrePodsService::class.java),
-            serviceConnection,
-            Context.BIND_AUTO_CREATE
-        )
-    }
-
     NavigationRoot(
         showReleaseNotes = !releaseNotesShown,
         updatesShown = {
@@ -255,9 +213,8 @@ fun Main() {
             appDataRepository.updateState {
                 it.copy(hasCompletedOnboarding = true)
             }
-            bindService()
         },
-        serviceReady = librepodsService.value != null,
+        serviceReady = service != null,
         devicesState = devicesState
     )
 }

@@ -473,4 +473,9 @@
     <string name="connection_private">Headphones connected</string>
     <string name="connection_title">%1$s connected</string>
     <string name="connection_reading">%1$s %2$s</string>
+    <string name="connection_live">Live Update</string>
+    <string name="connection_live_help">Track battery levels from the next media connection until you disconnect or unpin. Your phone decides where to display the Live Update.</string>
+    <string name="connection_live_settings">Live Update settings</string>
+    <string name="connection_live_allow">Allow Live Updates in system settings</string>
+    <string name="connection_unpin">Unpin</string>
 </resources>

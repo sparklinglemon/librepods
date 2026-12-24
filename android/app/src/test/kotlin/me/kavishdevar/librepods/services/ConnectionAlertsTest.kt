@@ -12,26 +12,52 @@ class ConnectionAlertsTest {
     private val sessions = ConnectionSessions()
 
     @Test fun onlyOneAlertUntilDisconnected() {
-        assertTrue(sessions.connect("a", false, true))
-        assertFalse(sessions.connect("a", false, true))
+        assertTrue(sessions.connect("a", false, SYSTEM))
+        assertFalse(sessions.connect("a", false, SYSTEM))
         assertTrue(sessions.disconnect("a"))
         assertFalse(sessions.disconnect("a"))
-        assertTrue(sessions.connect("a", false, true))
+        assertTrue(sessions.connect("a", false, SYSTEM))
     }
 
     @Test fun restartOrChangingModeDoesNotReplay() {
-        assertFalse(sessions.connect("a", true, true))
-        assertFalse(sessions.connect("b", false, false))
-        assertFalse(sessions.connect("b", false, true))
+        assertFalse(sessions.connect("a", true, SYSTEM))
+        assertFalse(sessions.connect("b", false, OFF))
+        assertFalse(sessions.connect("b", false, SYSTEM))
         sessions.clear()
-        assertTrue(sessions.connect("b", false, true))
+        assertTrue(sessions.connect("b", false, SYSTEM))
     }
 
     @Test fun disconnectOfPreviousDeviceKeepsLatestAlert() {
-        assertTrue(sessions.connect("a", false, true))
-        assertTrue(sessions.connect("b", false, true))
+        assertTrue(sessions.connect("a", false, SYSTEM))
+        assertTrue(sessions.connect("b", false, SYSTEM))
         assertFalse(sessions.disconnect("a"))
         assertTrue(sessions.disconnect("b"))
+    }
+
+    @Test fun liveUpdateTracksOnlyTheCurrentSession() {
+        assertTrue(sessions.connect("a", false, LIVE))
+        val first = sessions.liveToken
+        assertTrue(sessions.isTracking("a"))
+        assertFalse(sessions.isTracking("b"))
+        assertTrue(sessions.disconnect("a"))
+        assertTrue(sessions.connect("a", false, LIVE))
+        assertFalse(sessions.unpin(first))
+        assertTrue(sessions.unpin(sessions.liveToken))
+        assertFalse(sessions.isTracking("a"))
+        assertFalse(sessions.connect("a", false, LIVE))
+        sessions.disconnect("a")
+        assertTrue(sessions.connect("a", false, SYSTEM))
+        assertFalse(sessions.isTracking("a"))
+    }
+
+    @Test fun changingModeStopsTrackingAndOlderAndroidFallsBack() {
+        assertEquals(SYSTEM, LIVE.forSdk(35))
+        assertEquals(LIVE, LIVE.forSdk(36))
+        assertTrue(sessions.connect("a", false, LIVE))
+        sessions.dismiss()
+        assertFalse(sessions.isTracking("a"))
+        assertFalse(sessions.connect("a", false, LIVE))
+        assertFalse(sessions.connect("b", false, POPUPS))
     }
 
     @Test fun legacySwitchCombinations() {

@@ -18,7 +18,9 @@ data class AccessibilitySettings(
 
 @Serializable
 enum class ConnectionFeedback {
-    SYSTEM, POPUPS, OFF;
+    SYSTEM, POPUPS, OFF, LIVE;
+
+    fun forSdk(sdk: Int): ConnectionFeedback = if (this == LIVE && sdk < 36) SYSTEM else this
 
     companion object {
         fun migrate(existingInstall: Boolean, switches: List<Pair<Boolean, Boolean>>): ConnectionFeedback =
